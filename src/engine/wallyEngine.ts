@@ -1725,7 +1725,7 @@ export class Mission {
         targetY: -12,
         batteryPct: 100,
         aheadSlopeDeg: 0,
-        aheadSummary: 'Acoplado en plataforma dorsal de WALLY.',
+        aheadSummary: 'Acoplado en plataforma dorsal de WALL-E.',
       },
       launchWindow: {
         active: false,
@@ -2608,11 +2608,11 @@ export class Mission {
     this.lab.habitat.rampOpen = true;
     if (this.lab.habitat.isSheltered) {
       this.lab.habitat.autoAction = 'IDLE';
-      return 'WALLY ya se encuentra resguardado dentro de la Nave Nodriza.';
+      return 'WALL-E ya se encuentra resguardado dentro de la Cabina AngelSpace.';
     }
     this.lab.habitat.autoAction = 'BOARDING';
-    this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT Iniciando acoplamiento y ascenso por rampa a Nave Nodriza.`);
-    return 'Navegando hacia la rampa para subir y refugiarse en la Nave Nodriza...';
+    this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT Iniciando acoplamiento y ascenso por rampa a Cabina AngelSpace.`);
+    return 'Navegando hacia la rampa para subir y refugiarse en la Cabina AngelSpace...';
   }
 
   exitSpaceship(): string {
@@ -2621,17 +2621,17 @@ export class Mission {
     this.lab.habitat.rampOpen = true;
     if (!this.lab.habitat.isSheltered && !this.lab.habitat.isOnRamp) {
       this.lab.habitat.autoAction = 'IDLE';
-      return 'WALLY ya está en superficie exterior.';
+      return 'WALL-E ya está en superficie exterior.';
     }
     this.lab.habitat.autoAction = 'EXITING';
     this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT Desplegando rampa para descenso a superficie.`);
-    return 'Desplegando rampa y bajando de la Nave Nodriza a superficie...';
+    return 'Desplegando rampa y bajando de la Cabina AngelSpace a superficie...';
   }
 
   serviceRobotInShip(): string {
     const hab = this.lab.habitat;
     if (!hab.isSheltered && !hab.isOnRamp && hab.distanceToShipM > 6.5) {
-      return 'Acércate o sube a la Nave Nodriza para usar el servicio completo de hangar.';
+      return 'Acércate o sube a la Cabina AngelSpace para usar el servicio completo de hangar.';
     }
     const comp = this.lab.composition;
     comp.opticsClarityPct = 100;
@@ -2648,7 +2648,7 @@ export class Mission {
     this.life.resupply(this.destinationPlanet);
     this.lab.autonomousRecoveries += 1;
     this.stepWeather(0.05);
-    const msg = 'Servicio completo de Nave Nodriza: batería 150 u, combustible 100%, soporte vital y blindaje al 100%.';
+    const msg = 'Servicio completo de Cabina AngelSpace: batería 150 u, combustible 100%, soporte vital y blindaje al 100%.';
     this.log.push(`t=${String(this.t).padStart(3, '0')} HANGAR_SERVICE ${msg}`);
     return msg;
   }
@@ -2658,13 +2658,13 @@ export class Mission {
     if (!hab.isSheltered && !hab.isOnRamp && hab.distanceToShipM > 6.5) {
       return {
         success: false,
-        message: 'Sube a la rampa o bahía de la Nave Nodriza para transferir muestras al laboratorio.',
+        message: 'Sube a la rampa o bahía de la Cabina AngelSpace para transferir muestras al laboratorio.',
       };
     }
     if (this.sraim.samplesCollected <= 0) {
       return {
         success: false,
-        message: 'No hay muestras nuevas en la tolva de WALLY para depositar.',
+        message: 'No hay muestras nuevas en la tolva de WALL-E para depositar.',
       };
     }
     const count = this.sraim.samplesCollected;
@@ -2993,7 +2993,7 @@ export class Mission {
       if (this.lab.habitat.isSheltered && Math.hypot(x - 0, y - 0.95) < 0.75) {
         this.lab.habitat.autoAction = 'IDLE';
         this.syncHabitatStatus();
-        this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT WALLY y su carrito acoplados dentro de la Nave Nodriza.`);
+        this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT WALL-E y su carrito acoplados dentro de la Cabina AngelSpace.`);
         return false;
       }
       // Stage waypoints: avoid outer hull if behind ship, then align at ramp entrance (0, -11.4)
@@ -3015,7 +3015,7 @@ export class Mission {
       if (!this.lab.habitat.isSheltered && !this.lab.habitat.isOnRamp && y <= -11.8) {
         this.lab.habitat.autoAction = 'IDLE';
         this.syncHabitatStatus();
-        this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT WALLY descendió por la rampa a superficie.`);
+        this.log.push(`t=${String(this.t).padStart(3, '0')} HABITAT WALL-E descendió por la rampa a superficie.`);
         return false;
       }
       targetX = 0;
@@ -3171,7 +3171,7 @@ export class Mission {
       this.lab.lavaTube.radiationShieldPct = 100;
       nearest.scanned = true;
       this.lab.lastDiscovery = nearest;
-      this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE WALLY ingresó a ${nearest.name}: 100% escudo radiológico.`);
+      this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE WALL-E ingresó a ${nearest.name}: 100% escudo radiológico.`);
     } else if (this.lab.lavaTube.inside) {
       const activeTube = tubes.find((t) => t.id === this.lab.lavaTube.activeTubeId) ?? nearest;
       const distActive = activeTube ? Math.hypot(activeTube.position[0] - sx, activeTube.position[1] - sy) : 999;
@@ -3194,7 +3194,7 @@ export class Mission {
       lt.activeTubeName = null;
       lt.radiationShieldPct = 0;
       this.updateTerramechanicsAndComms(0.05);
-      const msg = 'WALLY salió del tubo de lava hacia la superficie exterior.';
+      const msg = 'WALL-E salió del tubo de lava hacia la superficie exterior.';
       this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE ${msg}`);
       return { success: true, inside: false, message: msg };
     }
@@ -3257,16 +3257,16 @@ export class Mission {
       sd.targetX = this.shipPos[0] + 2.6;
       sd.targetY = this.shipPos[1] - 2.6;
       sd.batteryPct = Math.max(sd.batteryPct, 65);
-      sd.aheadSummary = `${sd.vehicleLabel} en vuelo de escolta sobre WALLY.`;
+      sd.aheadSummary = `${sd.vehicleLabel} en vuelo de escolta sobre WALL-E.`;
       this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_DRONE ${sd.vehicleLabel} desplegado.`);
       return { deployed: true, message: `${sd.vehicleLabel} despegó para exploración aérea.` };
     }
     sd.deployed = false;
     sd.mode = 'DOCKED';
     sd.isAirborne = false;
-    sd.aheadSummary = 'Acoplado y recargando en plataforma dorsal de WALLY.';
-    this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_DRONE ${sd.vehicleLabel} recogido en WALLY.`);
-    return { deployed: false, message: `${sd.vehicleLabel} acoplado en WALLY.` };
+    sd.aheadSummary = 'Acoplado y recargando en plataforma dorsal de WALL-E.';
+    this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_DRONE ${sd.vehicleLabel} recogido en WALL-E.`);
+    return { deployed: false, message: `${sd.vehicleLabel} acoplado en WALL-E.` };
   }
 
   commandScoutRecon(target: 'AHEAD' | 'NEAREST_CRATER'): string {
@@ -3317,7 +3317,7 @@ export class Mission {
 
     if (sd.batteryPct <= 5 && sd.mode !== 'RETURNING') {
       sd.mode = 'RETURNING';
-      sd.aheadSummary = 'Batería baja: regresando automáticamente a WALLY.';
+      sd.aheadSummary = 'Batería baja: regresando automáticamente a WALL-E.';
     }
 
     if (sd.mode === 'HOVER_FOLLOW') {
@@ -3343,7 +3343,7 @@ export class Mission {
       sd.deployed = false;
       sd.mode = 'DOCKED';
       sd.isAirborne = false;
-      sd.aheadSummary = 'Dron aterrizó en WALLY para recarga rápida.';
+      sd.aheadSummary = 'Dron aterrizó en WALL-E para recarga rápida.';
       return;
     }
 
@@ -3454,7 +3454,7 @@ export class Mission {
     if (!hab.isSheltered) {
       return {
         success: false,
-        message: 'WALLY debe estar dentro de la bahía de la Nave Nodriza antes de despegar.',
+        message: 'WALL-E debe estar dentro de la bahía de la Cabina AngelSpace antes de despegar.',
       };
     }
     if (!hab.airlockSealed) {

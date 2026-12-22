@@ -106,6 +106,330 @@ function createProceduralRegolithTexture(baseColorHex: string, maxAnisotropy: nu
   return tex;
 }
 
+function createAngelSpaceInsigniaTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Aerospace hull background panel with subtle rivet border
+    ctx.fillStyle = '#e2e8f0';
+    ctx.fillRect(0, 0, 1024, 384);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, 1000, 360);
+
+    // Top & bottom NASA vermilion / cobalt trim stripes
+    ctx.fillStyle = '#0b3d91';
+    ctx.fillRect(22, 22, 980, 16);
+    ctx.fillStyle = '#fc3d21';
+    ctx.fillRect(22, 346, 980, 16);
+
+    // Circular NASA-style "AngelSpace" meatball emblem on the left
+    const cx = 205;
+    const cy = 192;
+    const r = 118;
+    const grad = ctx.createRadialGradient(cx - 32, cy - 36, 14, cx, cy, r);
+    grad.addColorStop(0, '#185bd1');
+    grad.addColorStop(0.65, '#0b3d91');
+    grad.addColorStop(1, '#061d4a');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.arc(cx, cy, r, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 5;
+    ctx.stroke();
+
+    // Starfield dots inside emblem
+    ctx.fillStyle = '#ffffff';
+    for (const [sx, sy, sr] of [
+      [-52, -48, 3.2],
+      [-28, -74, 2.6],
+      [34, -70, 3.5],
+      [62, -42, 2.8],
+      [-64, 46, 2.6],
+      [48, 56, 3.4],
+      [12, 78, 2.5],
+    ]) {
+      ctx.beginPath();
+      ctx.arc(cx + sx, cy + sy, sr, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // White tilted orbital ring
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(-0.42);
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 6.5;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 138, 46, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
+
+    // Red aerodynamic Angel-Wing chevron
+    ctx.fillStyle = '#fc3d21';
+    ctx.strokeStyle = '#ffffff';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(cx - 88, cy + 46);
+    ctx.bezierCurveTo(cx - 50, cy - 6, cx - 4, cy - 52, cx + 82, cy - 82);
+    ctx.bezierCurveTo(cx + 34, cy - 42, cx + 10, cy - 12, cx - 6, cy + 16);
+    ctx.lineTo(cx + 42, cy + 40);
+    ctx.bezierCurveTo(cx + 4, cy + 16, cx - 34, cy + 24, cx - 88, cy + 46);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // "ANGELSPACE" bold emblem text inside circle
+    ctx.font = '800 32px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.strokeStyle = '#061d4a';
+    ctx.lineWidth = 6;
+    ctx.strokeText('ANGELSPACE', cx, cy + 4);
+    ctx.fillStyle = '#ffffff';
+    ctx.fillText('ANGELSPACE', cx, cy + 4);
+
+    // Aerospace stencil typography on right side of plaque
+    ctx.textAlign = 'left';
+    ctx.fillStyle = '#0b3d91';
+    ctx.font = '800 72px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.fillText('ANGELSPACE', 370, 145);
+
+    ctx.fillStyle = '#fc3d21';
+    ctx.fillRect(370, 188, 596, 8);
+
+    ctx.fillStyle = '#0f172a';
+    ctx.font = '700 40px "JetBrains Mono", monospace';
+    ctx.fillText('CABINA WALL-E · BAY 01', 370, 242);
+
+    ctx.fillStyle = '#475569';
+    ctx.font = '600 24px "JetBrains Mono", monospace';
+    ctx.fillText('AEROSPACE EXPLORATION HABITAT', 370, 294);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createWalleFrontBodyTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 384;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Weathered mustard-ochre yellow compactor door
+    const grad = ctx.createLinearGradient(0, 0, 0, 384);
+    grad.addColorStop(0, '#efa828');
+    grad.addColorStop(0.55, '#dc8f1c');
+    grad.addColorStop(1, '#b66914');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 384);
+
+    // Subtle weathered rust & dust speckles
+    let s = 4201;
+    const rand = () => {
+      s = (s * 1664525 + 1013904223) >>> 0;
+      return s / 4294967296;
+    };
+    for (let i = 0; i < 950; i++) {
+      const x = rand() * 512;
+      const y = rand() * 384;
+      const r = 1 + rand() * 4.5;
+      ctx.fillStyle = rand() > 0.45 ? 'rgba(92, 46, 14, 0.14)' : 'rgba(255, 224, 150, 0.12)';
+      ctx.fillRect(x, y, r, r);
+    }
+
+    // Recessed mechanical door seams & rivets
+    ctx.strokeStyle = 'rgba(68, 34, 10, 0.65)';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(18, 16, 476, 352);
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(18, 92);
+    ctx.lineTo(494, 92);
+    ctx.stroke();
+
+    // Vertical hydraulic ribs
+    ctx.fillStyle = 'rgba(100, 52, 16, 0.32)';
+    for (const rx of [68, 140, 372, 444]) {
+      ctx.fillRect(rx, 105, 14, 145);
+    }
+
+    // Corner rust grime patches
+    ctx.fillStyle = 'rgba(92, 42, 14, 0.25)';
+    ctx.beginPath();
+    ctx.arc(256, 185, 58, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Iconic "WALL · E" stencil across lower-front door (matches reference image)
+    ctx.fillStyle = '#18181b';
+    ctx.font = '900 74px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('WALL', 92, 304);
+
+    // Subtle divider dot
+    ctx.fillStyle = '#27272a';
+    ctx.beginPath();
+    ctx.arc(312, 304, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Red circle badge with crisp white "E"
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath();
+    ctx.arc(366, 302, 40, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = '#18181b';
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 54px "Plus Jakarta Sans", system-ui, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.fillText('E', 366, 305);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createWalleChestConsoleTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = 512;
+  canvas.height = 192;
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    // Dark brushed gunmetal steel panel
+    ctx.fillStyle = '#262d36';
+    ctx.fillRect(0, 0, 512, 192);
+    ctx.strokeStyle = '#475569';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(8, 8, 496, 176);
+
+    // Left recessed solar charge meter display
+    ctx.fillStyle = '#0b1016';
+    ctx.fillRect(28, 28, 185, 136);
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(28, 28, 185, 136);
+    // Solar charge bars (amber/lime bars like movie chest)
+    const barColors = ['#fde047', '#bef264', '#a3e635', '#84cc16', '#22c55e'];
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = barColors[i];
+      ctx.fillRect(46, 134 - i * 22, 92, 15);
+    }
+    // Sun icon accent
+    ctx.fillStyle = '#facc15';
+    ctx.beginPath();
+    ctx.arc(174, 64, 15, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Center metallic divider & grill vents
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(228, 28, 118, 136);
+    ctx.fillStyle = '#0f172a';
+    for (let vy = 44; vy <= 144; vy += 20) {
+      ctx.fillRect(244, vy, 86, 10);
+    }
+
+    // Right status indicator box with glowing red record/power dot
+    ctx.fillStyle = '#111827';
+    ctx.fillRect(362, 28, 122, 136);
+    ctx.strokeStyle = '#64748b';
+    ctx.strokeRect(362, 28, 122, 136);
+    ctx.fillStyle = '#ef4444';
+    ctx.beginPath();
+    ctx.arc(423, 76, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#22d3ee';
+    ctx.fillRect(386, 122, 74, 18);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 4;
+  return tex;
+}
+
+function createTeardropEyeHousingGeometry(scale: number, side: number): THREE.ExtrudeGeometry {
+  // Rounded trapezoid / teardrop WALL-E binocular eye silhouette in XZ plane
+  // Inner edge (-side) is fuller & taller; outer edge (+side) slopes downward gently
+  const s = scale;
+  const shape = new THREE.Shape();
+  const ix = -side * 0.40 * s;
+  const ox = side * 0.48 * s;
+  const topIn = 0.36 * s;
+  const topOut = 0.25 * s;
+  const botIn = -0.32 * s;
+  const botOut = -0.30 * s;
+
+  if (side > 0) {
+    shape.moveTo(ix + 0.14 * s, topIn);
+    shape.quadraticCurveTo(0, 0.37 * s, ox - 0.16 * s, topOut);
+    shape.quadraticCurveTo(ox + 0.04 * s, topOut - 0.04 * s, ox + 0.02 * s, 0);
+    shape.quadraticCurveTo(ox, botOut, ox - 0.18 * s, botOut);
+    shape.quadraticCurveTo(0, -0.36 * s, ix + 0.14 * s, botIn);
+    shape.quadraticCurveTo(ix - 0.05 * s, botIn, ix - 0.04 * s, 0.02 * s);
+    shape.quadraticCurveTo(ix - 0.04 * s, topIn, ix + 0.14 * s, topIn);
+  } else {
+    shape.moveTo(ix - 0.14 * s, topIn);
+    shape.quadraticCurveTo(0, 0.37 * s, ox + 0.16 * s, topOut);
+    shape.quadraticCurveTo(ox - 0.04 * s, topOut - 0.04 * s, ox - 0.02 * s, 0);
+    shape.quadraticCurveTo(ox, botOut, ox + 0.18 * s, botOut);
+    shape.quadraticCurveTo(0, -0.36 * s, ix - 0.14 * s, botIn);
+    shape.quadraticCurveTo(ix + 0.05 * s, botIn, ix + 0.04 * s, 0.02 * s);
+    shape.quadraticCurveTo(ix + 0.04 * s, topIn, ix - 0.14 * s, topIn);
+  }
+
+  const extrude = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.72 * s,
+    bevelEnabled: true,
+    bevelThickness: 0.06 * s,
+    bevelSize: 0.05 * s,
+    bevelSegments: 3,
+    curveSegments: 16,
+  });
+  // Center along depth then rotate X +90deg so shape lies in X-Z face and depth runs along -Y/+Y
+  extrude.translate(0, 0, -0.36 * s);
+  extrude.rotateX(Math.PI / 2);
+  return extrude;
+}
+
+function createTriangularTrackGeometry(scale: number): THREE.ExtrudeGeometry {
+  // Triangular caterpillar tread silhouette in (Y, Z): taller forward sprocket (-Y), tapering low toward rear (+Y)
+  const s = scale;
+  const shape = new THREE.Shape();
+  // 2D shape x -> world Y (-1.35 front to +1.35 rear), y -> world Z (0 ground to 1.25 front top)
+  shape.moveTo(-1.05 * s, 0.04 * s);
+  shape.lineTo(1.05 * s, 0.04 * s);
+  shape.quadraticCurveTo(1.38 * s, 0.06 * s, 1.32 * s, 0.44 * s);
+  shape.lineTo(0.86 * s, 0.72 * s);
+  shape.lineTo(-0.56 * s, 1.24 * s);
+  shape.quadraticCurveTo(-1.12 * s, 1.26 * s, -1.28 * s, 0.72 * s);
+  shape.quadraticCurveTo(-1.38 * s, 0.08 * s, -1.05 * s, 0.04 * s);
+
+  const extrude = new THREE.ExtrudeGeometry(shape, {
+    depth: 0.64 * s,
+    bevelEnabled: true,
+    bevelThickness: 0.04 * s,
+    bevelSize: 0.04 * s,
+    bevelSegments: 2,
+    curveSegments: 12,
+  });
+  // Center depth along Z then rotate to align: local X -> world Y, local Y -> world Z, local Z -> world X
+  extrude.translate(0, 0, -0.32 * s);
+  const m = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(0, 1, 0),
+    new THREE.Vector3(0, 0, 1),
+    new THREE.Vector3(1, 0, 0)
+  );
+  extrude.applyMatrix4(m);
+  return extrude;
+}
+
 function addBox(
   parent: THREE.Object3D,
   center: Vec3,
@@ -175,6 +499,14 @@ function addCylinder(
   return mesh;
 }
 
+interface ExpressiveEyePivot {
+  side: number;
+  pivot: THREE.Group;
+  eyelid: THREE.Group;
+  pupil: THREE.Group;
+  irisMat: THREE.MeshStandardMaterial;
+}
+
 interface ArticulatedWalleRig {
   group: THREE.Group;
   scanRing: THREE.Mesh | null;
@@ -186,6 +518,7 @@ interface ArticulatedWalleRig {
   solarWingPivots: Array<{ side: number; pivot: THREE.Group }>;
   neckGroup: THREE.Group;
   headGroup: THREE.Group;
+  eyePivots: ExpressiveEyePivot[];
   eyeCamera: THREE.PerspectiveCamera | null;
   headLight: THREE.SpotLight | null;
   eyeGlowLight: THREE.PointLight | null;
@@ -217,6 +550,7 @@ function buildWalleShipGroup(
   const forearmGroups: THREE.Group[] = [];
   const leftClaws: THREE.Group[] = [];
   const rightClaws: THREE.Group[] = [];
+  const eyePivots: ExpressiveEyePivot[] = [];
 
   // Soft contact shadow directly beneath chassis
   if (isHero) {
@@ -241,82 +575,137 @@ function buildWalleShipGroup(
     group.add(shadowPlane);
   }
 
-  // Orugas y rodillos giratorios
+  // 1. Iconic Triangular Caterpillar Treads & Rotating Drive Sprockets
+  const trackGeom = createTriangularTrackGeometry(scale);
+  const trackMat = new THREE.MeshStandardMaterial({
+    color: '#1e232b',
+    roughness: 0.88,
+    metalness: 0.16,
+  });
   for (const side of [-1.0, 1.0]) {
-    addBox(group, sc(side * 1.45, 0.0, 0.55), sz(0.68, 2.75, 1.05), '#2b313a', {
-      roughness: 0.82,
-      metalness: 0.16,
+    const trackMesh = new THREE.Mesh(trackGeom, trackMat);
+    trackMesh.position.set(side * 1.44 * scale, 0, 0);
+    trackMesh.castShadow = true;
+    trackMesh.receiveShadow = true;
+    group.add(trackMesh);
+
+    // Metallic track fender / outer suspension strut
+    addBox(group, sc(side * 1.24, -0.1, 0.56), sz(0.18, 1.75, 0.24), '#475569', {
+      roughness: 0.45,
+      metalness: 0.65,
     });
-    for (const wy of [-1.05, 0.0, 1.05]) {
+
+    // Front large drive sprocket + rear & mid bogie rollers
+    const wheelSpecs: Array<[number, number, number]> = [
+      [-0.78, 0.68, 0.40],
+      [0.05, 0.36, 0.30],
+      [0.92, 0.32, 0.32],
+    ];
+    for (const [wy, wz, wr] of wheelSpecs) {
       const wPivot = new THREE.Group();
-      wPivot.position.set(side * 1.45 * scale, wy * scale, 0.52 * scale);
-      addCylinder(wPivot, [0, 0, 0], 0.36 * scale, 0.78 * scale, 'x', '#64748b');
-      // Hubcap spokes so rotation is clearly visible
-      addBox(wPivot, [0, 0, 0], sz(0.82, 0.12, 0.52), '#94a3b8', { roughness: 0.3, metalness: 0.7 });
+      wPivot.position.set(side * 1.44 * scale, wy * scale, wz * scale);
+      addCylinder(wPivot, [0, 0, 0], wr * scale, 0.74 * scale, 'x', '#64748b');
+      addBox(wPivot, [0, 0, 0], sz(0.78, wr * 0.34, wr * 1.42), '#94a3b8', {
+        roughness: 0.32,
+        metalness: 0.72,
+      });
       group.add(wPivot);
       wheelPivots.push(wPivot);
     }
   }
 
-  // Chasis principal blindado
-  addBox(group, sc(0.0, 0.0, 1.85), sz(2.35, 2.10, 1.95), '#e5a922', {
-    roughness: 0.42,
-    metalness: 0.35,
+  // 2. Weathered Ochre-Yellow Compactor Body + WALL·E Front Stencil + Upper Steel Chest Console
+  addBox(group, sc(0.0, 0.04, 1.72), sz(2.26, 2.02, 1.82), '#de9422', {
+    roughness: 0.48,
+    metalness: 0.32,
   });
-  addBox(group, sc(0.0, -1.07, 2.25), sz(1.95, 0.14, 0.62), '#cbd5e1', {
-    roughness: 0.25,
-    metalness: 0.75,
-  });
-  // Núcleo energético SRAIM frontal
-  addBox(group, sc(0.58, -1.16, 2.25), sz(0.42, 0.08, 0.28), '#06b6d4', {
-    emissive: '#06b6d4',
-    emissiveIntensity: 0.85,
-  });
-  // Compuerta frontal inferior
-  addBox(group, sc(0.0, -1.07, 1.42), sz(1.80, 0.12, 0.78), '#b88416', {
-    roughness: 0.55,
+
+  // Side horizontal arm-slide rails & weathered corner strips
+  for (const side of [-1.0, 1.0]) {
+    addBox(group, sc(side * 1.15, 0.0, 1.82), sz(0.08, 1.75, 0.30), '#475569', {
+      roughness: 0.4,
+      metalness: 0.72,
+    });
+    addBox(group, sc(side * 1.08, -0.96, 1.72), sz(0.14, 0.14, 1.80), '#9a5814', {
+      roughness: 0.65,
+      metalness: 0.25,
+    });
+  }
+
+  // Front weathered yellow door plate with WALL·E logo stencil
+  const frontDoorMat = new THREE.MeshStandardMaterial({
+    map: isHero ? createWalleFrontBodyTexture() : undefined,
+    color: isHero ? '#ffffff' : '#de9422',
+    roughness: 0.5,
     metalness: 0.25,
   });
+  const frontDoorPlate = new THREE.Mesh(new THREE.PlaneGeometry(2.06 * scale, 1.24 * scale), frontDoorMat);
+  frontDoorPlate.position.set(0, -0.985 * scale, 1.45 * scale);
+  frontDoorPlate.rotation.set(Math.PI / 2, 0, 0);
+  group.add(frontDoorPlate);
 
-  // Brazos manipuladores articulados (hombro -> antebrazo telescópico -> pinzas)
+  // Upper brushed-steel chest console box with solar LED meter & red button
+  addBox(group, sc(0.0, -0.98, 2.34), sz(2.12, 0.24, 0.58), '#2b333d', {
+    roughness: 0.34,
+    metalness: 0.72,
+  });
+  if (isHero) {
+    const chestTex = createWalleChestConsoleTexture();
+    const chestConsoleMat = new THREE.MeshStandardMaterial({
+      map: chestTex,
+      roughness: 0.32,
+      metalness: 0.45,
+      emissive: '#ffffff',
+      emissiveMap: chestTex,
+      emissiveIntensity: 0.28,
+    });
+    const chestFace = new THREE.Mesh(new THREE.PlaneGeometry(1.98 * scale, 0.50 * scale), chestConsoleMat);
+    chestFace.position.set(0, -1.11 * scale, 2.34 * scale);
+    chestFace.rotation.set(Math.PI / 2, 0, 0);
+    group.add(chestFace);
+  }
+
+  // Dorsal top hatch & rear solar pack detail
+  addBox(group, sc(0.0, 0.08, 2.66), sz(2.08, 1.88, 0.12), '#525b66', {
+    roughness: 0.42,
+    metalness: 0.58,
+  });
+
+  // 3. Articulated Weathered Gold & Brushed-Steel Arms + Shovel-Finger Grippers
   for (const side of [-1.0, 1.0]) {
     const shoulder = new THREE.Group();
-    shoulder.position.set(side * 1.48 * scale, -0.15 * scale, 2.05 * scale);
-    // Articulación del hombro
-    addCylinder(shoulder, [0, 0, 0], 0.22 * scale, 0.42 * scale, 'x', '#475569');
-    // Segmento superior del brazo
-    addBox(shoulder, [0, -0.45 * scale, 0], sz(0.28, 0.95, 0.28), '#7e8794', {
-      roughness: 0.35,
-      metalness: 0.68,
-    });
+    shoulder.position.set(side * 1.36 * scale, -0.15 * scale, 1.98 * scale);
+    addCylinder(shoulder, [0, 0, 0], 0.22 * scale, 0.38 * scale, 'x', '#475569');
+    // Upper arm cylinder in warm weathered ochre-gold (matches reference photo)
+    addCylinder(shoulder, [0, -0.44 * scale, 0], 0.17 * scale, 0.88 * scale, 'y', '#cc831d');
 
-    // Antebrazo telescópico móvil
     const forearm = new THREE.Group();
     forearm.position.set(0, -0.78 * scale, 0);
-    addBox(forearm, [0, -0.35 * scale, 0], sz(0.22, 0.85, 0.22), '#94a3b8', {
+    // Brushed steel telescopic forearm shaft
+    addBox(forearm, [0, -0.34 * scale, 0], sz(0.20, 0.80, 0.22), '#94a3b8', {
       roughness: 0.28,
-      metalness: 0.75,
+      metalness: 0.78,
     });
-    // Muñeca
-    addBox(forearm, [0, -0.80 * scale, 0], sz(0.30, 0.18, 0.32), '#d08f17', {
+    // Wrist gimbal block
+    addBox(forearm, [0, -0.76 * scale, 0], sz(0.32, 0.18, 0.34), '#b46d14', {
       roughness: 0.45,
-      metalness: 0.35,
+      metalness: 0.38,
     });
 
-    // Pinzas articuladas izquierda y derecha
+    // Chunky metallic shovel-plate grippers (matching Pixar WALL-E hands)
     const clawL = new THREE.Group();
-    clawL.position.set(-0.11 * scale, -0.88 * scale, 0);
-    addBox(clawL, [0, -0.22 * scale, 0], sz(0.08, 0.42, 0.32), '#f59e0b', {
-      roughness: 0.35,
-      metalness: 0.5,
+    clawL.position.set(-0.12 * scale, -0.84 * scale, 0);
+    addBox(clawL, [0, -0.24 * scale, 0], sz(0.11, 0.46, 0.38), '#cbd5e1', {
+      roughness: 0.32,
+      metalness: 0.72,
     });
     forearm.add(clawL);
 
     const clawR = new THREE.Group();
-    clawR.position.set(0.11 * scale, -0.88 * scale, 0);
-    addBox(clawR, [0, -0.22 * scale, 0], sz(0.08, 0.42, 0.32), '#f59e0b', {
-      roughness: 0.35,
-      metalness: 0.5,
+    clawR.position.set(0.12 * scale, -0.84 * scale, 0);
+    addBox(clawR, [0, -0.24 * scale, 0], sz(0.11, 0.46, 0.38), '#cbd5e1', {
+      roughness: 0.32,
+      metalness: 0.72,
     });
     forearm.add(clawR);
 
@@ -329,34 +718,124 @@ function buildWalleShipGroup(
     rightClaws.push(clawR);
   }
 
-  // Cuello articulado (yaw) + Cabeza óptica binocular (pitch)
+  // 4. Accordion-Ribbed Neck Stalk + Expressive Teardrop Binocular Eyes
   const neckGroup = new THREE.Group();
-  neckGroup.position.set(0, -0.15 * scale, 2.85 * scale);
-  addBox(neckGroup, [0, 0, 0.40 * scale], sz(0.42, 0.42, 0.85), '#596270', {
-    roughness: 0.35,
-    metalness: 0.6,
+  neckGroup.position.set(0, -0.14 * scale, 2.74 * scale);
+  // Central bronze-rust neck stalk with accordion ribs
+  addBox(neckGroup, [0, 0, 0.42 * scale], sz(0.32, 0.34, 0.88), '#785032', {
+    roughness: 0.55,
+    metalness: 0.42,
   });
+  for (const rz of [0.18, 0.36, 0.54, 0.72]) {
+    addBox(neckGroup, [0, 0, rz * scale], sz(0.40, 0.40, 0.07), '#4b3626', {
+      roughness: 0.65,
+      metalness: 0.35,
+    });
+  }
 
   const headGroup = new THREE.Group();
-  headGroup.position.set(0, -0.20 * scale, 0.87 * scale);
-  addBox(headGroup, [0, 0, 0], sz(1.85, 0.90, 0.68), '#b6bec9', {
-    roughness: 0.3,
-    metalness: 0.7,
+  headGroup.position.set(0, -0.16 * scale, 0.90 * scale);
+  // Compact central binocular bridge pivot
+  addBox(headGroup, [0, 0, 0], sz(0.44, 0.34, 0.24), '#475569', {
+    roughness: 0.35,
+    metalness: 0.72,
   });
+
   const eyeLensMats: THREE.MeshStandardMaterial[] = [];
+  const shellMat = new THREE.MeshStandardMaterial({
+    color: '#d4dbe4',
+    roughness: 0.30,
+    metalness: 0.70,
+  });
+  const innerBezelMat = new THREE.MeshStandardMaterial({
+    color: '#1e293b',
+    roughness: 0.45,
+    metalness: 0.55,
+  });
+  const pupilCoreMat = new THREE.MeshStandardMaterial({
+    color: '#05080f',
+    roughness: 0.12,
+    metalness: 0.85,
+  });
+  const catchlightMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+
   for (const side of [-1.0, 1.0]) {
-    addCylinder(headGroup, [side * 0.48 * scale, -0.15 * scale, 0], 0.36 * scale, 1.08 * scale, 'y', '#334155');
-    const lensMesh = addCylinder(
-      headGroup,
-      [side * 0.48 * scale, -0.70 * scale, 0],
-      0.24 * scale,
-      0.11 * scale,
-      'y',
-      '#22d3ee',
-      '#22d3ee',
-      0.2
+    const eyePivot = new THREE.Group();
+    eyePivot.position.set(side * 0.46 * scale, -0.06 * scale, 0.02 * scale);
+
+    // Sculpted teardrop binocular aluminum outer housing
+    const eyeShellGeom = createTeardropEyeHousingGeometry(scale, side);
+    const eyeShell = new THREE.Mesh(eyeShellGeom, shellMat);
+    eyeShell.castShadow = true;
+    eyePivot.add(eyeShell);
+
+    // Recessed dark circular optical bezel & lens barrel
+    const barrel = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.28 * scale, 0.26 * scale, 0.78 * scale, 24),
+      innerBezelMat
     );
-    eyeLensMats.push(lensMesh.material as THREE.MeshStandardMaterial);
+    barrel.position.set(0, -0.07 * scale, -0.02 * scale);
+    eyePivot.add(barrel);
+
+    // Movable expressive pupil assembly (cyan/amber glowing iris + dark core + white specular glint)
+    const pupilGroup = new THREE.Group();
+    pupilGroup.position.set(0, -0.46 * scale, -0.02 * scale);
+
+    const irisMat = new THREE.MeshStandardMaterial({
+      color: '#22d3ee',
+      emissive: '#22d3ee',
+      emissiveIntensity: 0.6,
+      roughness: 0.18,
+      metalness: 0.35,
+    });
+    eyeLensMats.push(irisMat);
+
+    const irisRing = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.20 * scale, 0.20 * scale, 0.06 * scale, 24),
+      irisMat
+    );
+    pupilGroup.add(irisRing);
+
+    const pupilCore = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11 * scale, 0.11 * scale, 0.075 * scale, 20),
+      pupilCoreMat
+    );
+    pupilGroup.add(pupilCore);
+
+    // Specular catchlight dot on upper inner corner (gives life & warmth to WALL-E's eyes!)
+    const catchlight = new THREE.Mesh(
+      new THREE.SphereGeometry(0.036 * scale, 10, 10),
+      catchlightMat
+    );
+    catchlight.position.set(-side * 0.065 * scale, -0.045 * scale, 0.068 * scale);
+    pupilGroup.add(catchlight);
+
+    eyePivot.add(pupilGroup);
+
+    // Articulated upper mechanical eyelid / brow shield (positive X rotation swings visor DOWN over lens)
+    const browMat = new THREE.MeshStandardMaterial({
+      color: '#94a3b8',
+      roughness: 0.35,
+      metalness: 0.68,
+    });
+    const eyelidGroup = new THREE.Group();
+    eyelidGroup.position.set(0, -0.18 * scale, 0.18 * scale);
+    const lidPlate = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56 * scale, 0.10 * scale, 0.18 * scale),
+      browMat
+    );
+    lidPlate.position.set(0, -0.30 * scale, 0.06 * scale);
+    eyelidGroup.add(lidPlate);
+    eyePivot.add(eyelidGroup);
+
+    headGroup.add(eyePivot);
+    eyePivots.push({
+      side,
+      pivot: eyePivot,
+      eyelid: eyelidGroup,
+      pupil: pupilGroup,
+      irisMat,
+    });
   }
 
   let eyeCamera: THREE.PerspectiveCamera | null = null;
@@ -392,7 +871,7 @@ function buildWalleShipGroup(
   neckGroup.add(headGroup);
   group.add(neckGroup);
 
-  // Paneles solares dorsales articulados (plegables para acoplamiento en hangar)
+  // 5. Paneles solares dorsales articulados (plegables para acoplamiento en hangar)
   const solarWingPivots: Array<{ side: number; pivot: THREE.Group }> = [];
   for (const side of [-1.0, 1.0]) {
     const wingPivot = new THREE.Group();
@@ -454,6 +933,7 @@ function buildWalleShipGroup(
     solarWingPivots,
     neckGroup,
     headGroup,
+    eyePivots,
     eyeCamera,
     headLight,
     eyeGlowLight,
@@ -957,6 +1437,46 @@ function buildBaseLanderOutpost(planet: Planet): BaseLanderRig {
   bayStrip.position.set(0, -3.75, deckZ + bayH - 0.12);
   lander.add(bayStrip);
 
+  // 4b. NASA-style "AngelSpace" Cabin Insignia Plaques (side walls, front bay header & interior bay)
+  const angelLogoTex = createAngelSpaceInsigniaTexture();
+  const angelLogoMat = new THREE.MeshStandardMaterial({
+    map: angelLogoTex,
+    roughness: 0.34,
+    metalness: 0.18,
+  });
+
+  // Left & Right exterior hull plaques
+  for (const side of [-1, 1]) {
+    const sidePlaque = new THREE.Mesh(new THREE.PlaneGeometry(5.1, 1.92), angelLogoMat);
+    sidePlaque.position.set(side * 4.42, 0.15, deckZ + bayH * 0.56);
+    sidePlaque.rotation.z = side > 0 ? Math.PI / 2 : -Math.PI / 2;
+    sidePlaque.rotation.x = Math.PI / 2;
+    sidePlaque.rotation.order = 'ZYX';
+    lander.add(sidePlaque);
+  }
+
+  // Front canopy header fascia right above the boarding ramp portal (facing -Y)
+  addBox(lander, [0, -3.84, deckZ + bayH - 0.42], [6.6, 0.18, 1.24], '#0f172a', {
+    roughness: 0.35,
+    metalness: 0.55,
+  });
+  const frontPlaque = new THREE.Mesh(new THREE.PlaneGeometry(3.55, 1.12), angelLogoMat);
+  frontPlaque.position.set(0, -3.94, deckZ + bayH - 0.42);
+  frontPlaque.rotation.set(Math.PI / 2, 0, 0);
+  lander.add(frontPlaque);
+
+  // Rear exterior & interior hangar bulkhead plaques
+  const rearOuterPlaque = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 1.72), angelLogoMat);
+  rearOuterPlaque.position.set(0, 4.19, deckZ + bayH * 0.54);
+  rearOuterPlaque.rotation.order = 'ZYX';
+  rearOuterPlaque.rotation.set(Math.PI / 2, 0, Math.PI);
+  lander.add(rearOuterPlaque);
+
+  const interiorPlaque = new THREE.Mesh(new THREE.PlaneGeometry(3.2, 1.2), angelLogoMat);
+  interiorPlaque.position.set(0, 3.65, deckZ + 3.25);
+  interiorPlaque.rotation.set(Math.PI / 2, 0, 0);
+  lander.add(interiorPlaque);
+
   // Interior bay light strips along inner ceiling
   addBox(lander, [-3.65, 0.1, deckZ + bayH - 0.15], [0.14, 6.2, 0.14], '#fef3c7', {
     emissive: '#fde68a',
@@ -1036,7 +1556,7 @@ function buildBaseLanderOutpost(planet: Planet): BaseLanderRig {
   beacon.position.set(-1.4, 1.6, roofZ + 2.52);
   lander.add(beacon);
 
-  const shipLabel = makeLabelSprite('NAVE NODRIZA', 'Refugio · Hangar · Lab', '#f59e0b');
+  const shipLabel = makeLabelSprite('ANGELSPACE', 'Cabina WALL-E · Hangar · Lab', '#f59e0b');
   shipLabel.position.set(0, 1.4, roofZ + 3.6);
   lander.add(shipLabel);
 
@@ -1743,15 +2263,113 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         heroRig.headLight.intensity = inTube ? 190 : isDarkScene ? 135 : 42;
       }
 
-      // Illuminate WALL-E's binocular eyes vibrantly at night / crater shadows / storms
-      const targetEyeEmissive = isDarkScene
+      // Situational Expressive Binocular Eyes ("ojitos expresivos ante la situación")
+      const isStraining =
+        !m.lab.terramechanics.mobilityNominal ||
+        m.lab.stability.tippingRisk === 'RIESGO_VUELCO' ||
+        m.lab.faults.leftTrackFault ||
+        m.lab.faults.imuDriftEnabled;
+      const isWorried =
+        comp.dangerLevel === 'CRÍTICO' ||
+        comp.dangerLevel === 'PELIGROSO' ||
+        weather.condition === 'SANDSTORM' ||
+        weather.condition === 'RADIATION' ||
+        (m.lab.launchWindow.active && m.lab.launchWindow.remainingS < 40);
+      const nearDisc = m.lab.lastDiscovery
+        ? Math.hypot(
+            m.lab.lastDiscovery.position[0] - m.shipPos[0],
+            m.lab.lastDiscovery.position[1] - m.shipPos[1]
+          ) < 10
+        : false;
+      const isExcited =
+        (hab.isSheltered && m.lab.launchWindow.launched) ||
+        nearDisc ||
+        hab.autoAction === 'BOARDING';
+
+      // Organic blinking every ~4.3s (quick 140ms lid snap)
+      const blinkCycle = elapsed % 4.3;
+      const blinkClose = blinkCycle > 4.16 ? Math.sin(((blinkCycle - 4.16) / 0.14) * Math.PI) : 0;
+
+      let targetEyeColor = isDarkScene ? '#a5f3fc' : '#22d3ee';
+      let targetEyeEmissive = isDarkScene
         ? rig.headlightOn
           ? 3.4
           : 1.85
         : rig.headlightOn
         ? 0.9
         : 0.35;
-      const targetEyeColor = isDarkScene ? '#a5f3fc' : '#22d3ee';
+      let targetHeadRoll = 0;
+      let targetPupilScale = 1.0;
+
+      if (isWorried) {
+        targetEyeColor = '#fbbf24';
+        targetEyeEmissive = Math.max(targetEyeEmissive, 1.35 + 0.4 * Math.sin(elapsed * 8));
+        targetHeadRoll = 0.045 * Math.sin(elapsed * 9);
+        targetPupilScale = 0.86;
+      } else if (isStraining) {
+        targetEyeColor = '#f97316';
+        targetEyeEmissive = Math.max(targetEyeEmissive, 1.2);
+        targetHeadRoll = -0.10;
+        targetPupilScale = 0.82;
+      } else if (isExcited) {
+        targetEyeColor = '#34d399';
+        targetEyeEmissive = Math.max(targetEyeEmissive, 1.45);
+        targetHeadRoll = 0.09 * Math.sin(elapsed * 4.5);
+        targetPupilScale = 1.15;
+      } else if (inTube || isDarkScene) {
+        targetEyeColor = '#a5f3fc';
+        targetHeadRoll = 0.07 * Math.sin(elapsed * 1.4);
+        targetPupilScale = 1.22;
+      } else {
+        targetHeadRoll = 0.04 * Math.sin(elapsed * 0.9);
+      }
+
+      heroRig.headGroup.rotation.y = THREE.MathUtils.damp(
+        heroRig.headGroup.rotation.y,
+        targetHeadRoll,
+        8,
+        dt
+      );
+
+      const pupilLookX =
+        Math.sin(elapsed * 1.3) * 0.03 +
+        THREE.MathUtils.clamp(rig.headYawDeg / 55, -1, 1) * 0.045;
+      const pupilLookZ = isWorried ? -0.025 : isExcited ? 0.02 : 0;
+
+      for (const eye of heroRig.eyePivots) {
+        let eyeTilt = 0;
+        let lidAngle = 0;
+        if (isWorried) {
+          // Classic worried WALL-E puppy-eye outer droop + furrowed upper brow
+          eyeTilt = eye.side * 0.26;
+          lidAngle = 0.28;
+        } else if (isStraining) {
+          // Asymmetric straining squint
+          eyeTilt = eye.side > 0 ? 0.22 : -0.08;
+          lidAngle = eye.side > 0 ? 0.42 : 0.18;
+        } else if (isExcited) {
+          // Happy uplifted outer corners, wide bright eyes
+          eyeTilt = -eye.side * 0.14;
+          lidAngle = -0.10;
+        } else if (inTube || isDarkScene) {
+          // Wide-eyed wonder in dark lava tubes / night
+          eyeTilt = eye.side * 0.06;
+          lidAngle = -0.16;
+        } else {
+          // Subtle curious tilt
+          eyeTilt = eye.side * (0.04 + 0.03 * Math.sin(elapsed * 0.8));
+          lidAngle = 0.02;
+        }
+        const finalLidAngle = lidAngle + blinkClose * 0.82;
+
+        eye.pivot.rotation.y = THREE.MathUtils.damp(eye.pivot.rotation.y, eyeTilt, 10, dt);
+        eye.eyelid.rotation.x = THREE.MathUtils.damp(eye.eyelid.rotation.x, finalLidAngle, 18, dt);
+        eye.pupil.position.x = THREE.MathUtils.damp(eye.pupil.position.x, pupilLookX, 10, dt);
+        eye.pupil.position.z = THREE.MathUtils.damp(eye.pupil.position.z, -0.02 + pupilLookZ, 10, dt);
+        const curScale = THREE.MathUtils.damp(eye.pupil.scale.x, targetPupilScale, 10, dt);
+        eye.pupil.scale.set(curScale, 1, curScale);
+      }
+
       for (const lensMat of heroRig.eyeLensMats) {
         lensMat.color.set(targetEyeColor);
         lensMat.emissive.set(targetEyeColor);
@@ -2253,7 +2871,7 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         const url = ctx.renderer.domElement.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
-        a.download = `wally_${m.destinationPlanet.name}_t${m.t}.png`;
+        a.download = `wall-e_${m.destinationPlanet.name}_t${m.t}.png`;
         a.click();
       });
     }

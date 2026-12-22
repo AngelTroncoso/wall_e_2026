@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useWallyRemote } from '../hooks/useWallyRemote';
 import type { WeatherCondition } from '../engine/wallyEngine';
+import { AngelSpaceLogo } from './AngelSpaceLogo';
 
 export const RemoteControllerView: React.FC<{ room: string }> = ({ room }) => {
   const { connected, presence, remoteState, latestPhoto, sendCommand } = useWallyRemote({
@@ -103,16 +104,19 @@ export const RemoteControllerView: React.FC<{ room: string }> = ({ room }) => {
   return (
     <div style={styles.shell}>
       <header style={styles.header}>
-        <div>
-          <h1 style={styles.title}>Control Remoto WALLY</h1>
-          <div className="font-mono-tabular" style={styles.meta}>
-            <span>Sala: {room}</span>
-            <span>·</span>
-            <span style={{ color: connected ? '#22c55e' : '#f59e0b' }}>
-              {connected ? '● Conectado' : '○ Reconectando'}
-            </span>
-            <span>·</span>
-            <span>Simulador 3D: {presence.hosts > 0 ? 'En línea' : 'Esperando'}</span>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <AngelSpaceLogo size={32} />
+          <div>
+            <h1 style={styles.title}>Control Remoto WALL-E</h1>
+            <div className="font-mono-tabular" style={styles.meta}>
+              <span>Sala: {room}</span>
+              <span>·</span>
+              <span style={{ color: connected ? '#22c55e' : '#f59e0b' }}>
+                {connected ? '● Conectado' : '○ Reconectando'}
+              </span>
+              <span>·</span>
+              <span>Simulador 3D: {presence.hosts > 0 ? 'En línea' : 'Esperando'}</span>
+            </div>
           </div>
         </div>
         <a href={`?room=${encodeURIComponent(room)}`} style={styles.linkBtn}>
@@ -123,7 +127,7 @@ export const RemoteControllerView: React.FC<{ room: string }> = ({ room }) => {
       <main style={styles.grid}>
         {/* Left: Teleoperation D-Pad + Eye-Cam Photo Feed */}
         <section style={styles.card}>
-          <h2 style={styles.cardTitle}>Cámara Binocular (Ojos de WALLY)</h2>
+          <h2 style={styles.cardTitle}>Cámara Binocular (Ojos de WALL-E)</h2>
           <div style={styles.photoFrame}>
             {latestPhoto ? (
               <img
@@ -133,7 +137,7 @@ export const RemoteControllerView: React.FC<{ room: string }> = ({ room }) => {
               />
             ) : (
               <div style={styles.emptyPhoto}>
-                Pulsa &quot;Tomar Foto Remota&quot; para capturar desde los ojos de WALLY
+                Pulsa &quot;Tomar Foto Remota&quot; para capturar desde los ojos de WALL-E
               </div>
             )}
           </div>
@@ -287,7 +291,7 @@ export const RemoteControllerView: React.FC<{ room: string }> = ({ room }) => {
             </button>
           </div>
 
-          <h2 style={{ ...styles.cardTitle, marginTop: 16 }}>Nave Nodriza y Refugio</h2>
+          <h2 style={{ ...styles.cardTitle, marginTop: 16 }}>Cabina AngelSpace y Refugio</h2>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button
               type="button"

@@ -60,6 +60,7 @@ import {
   SceneLayers,
   WallyScene3D,
 } from './components/WallyScene3D';
+import { AngelSpaceLogo } from './components/AngelSpaceLogo';
 import { RemoteControllerView } from './components/RemoteControllerView';
 import {
   RemoteCommand,
@@ -245,7 +246,7 @@ function WallyWorldApp({ room }: { room: string }) {
         wallyAudio.playPhotoShutter();
         setPhotos((prev) => [photo, ...prev].slice(0, 24));
         mission.log.push(`t=${String(mission.t).padStart(3, '0')} EYE_CAM Foto capturada (${photo.x}, ${photo.y})`);
-        setStatusNotice(`Foto tomada desde los ojos de WALLY: ${photo.caption}`);
+        setStatusNotice(`Foto tomada desde los ojos de WALL-E: ${photo.caption}`);
         broadcastFn?.(photo);
         setTick((n) => n + 1);
       }
@@ -274,7 +275,7 @@ function WallyWorldApp({ room }: { room: string }) {
           setStatusNotice(res.message);
           setTick((n) => n + 1);
         } else if (cmd.kind === 'capture_photo') {
-          triggerEyePhoto('Captura remota desde ojos de WALLY', remoteSendPhotoRef.current);
+          triggerEyePhoto('Captura remota desde ojos de WALL-E', remoteSendPhotoRef.current);
         } else if (cmd.kind === 'set_camera') {
           setCameraPreset(cmd.preset);
           setCameraPresetTrigger((n) => n + 1);
@@ -738,7 +739,7 @@ function WallyWorldApp({ room }: { room: string }) {
     const ps = mission.lab.powerSizing;
     const sp = mission.lab.spectrometer;
     const lines = [
-      'WALLY LAB 3D · REPORTE DE PRÁCTICA EDUCATIVA',
+      'WALL-E LAB 3D · ANGELSPACE · REPORTE DE PRÁCTICA EDUCATIVA',
       '==================================================',
       `Práctica: ${ev.title}`,
       `Planeta: ${mission.destinationPlanet.name.toUpperCase()} (g=${mission.destinationPlanet.gravity} m/s^2)`,
@@ -916,7 +917,23 @@ function WallyWorldApp({ room }: { room: string }) {
       {/* Top Telemetry Ribbon */}
       <header style={styles.header}>
         <div style={styles.brandZone}>
-          <span style={styles.brandWordmark}>WALLY Lab 3D</span>
+          <AngelSpaceLogo size={30} />
+          <span style={styles.brandWordmark}>WALL-E Lab 3D</span>
+          <span
+            className="font-mono-tabular"
+            style={{
+              fontSize: 10,
+              fontWeight: 700,
+              letterSpacing: '0.08em',
+              color: '#93c5fd',
+              backgroundColor: 'rgba(11, 61, 145, 0.35)',
+              border: '1px solid rgba(59, 130, 246, 0.4)',
+              borderRadius: 4,
+              padding: '2px 6px',
+            }}
+          >
+            ANGELSPACE
+          </span>
           <div style={styles.headerMeta} className="font-mono-tabular">
             <span>{origin.name.toUpperCase()} → {dest.name.toUpperCase()}</span>
             <span aria-hidden="true">·</span>
@@ -1277,13 +1294,16 @@ function WallyWorldApp({ room }: { room: string }) {
                 <p style={{ margin: '8px 0 0 0', fontSize: 11, color: mission.lab.latencyChallenge.enabled ? '#f59e0b' : '#94a3b8' }}>
                   {mission.lab.latencyChallenge.enabled
                     ? 'Reto de Latencia Tierra–Marte activo: conducción instantánea deshabilitada. Usa la pestaña Academia.'
-                    : 'Flechas/WASD mueven a WALLY por el mundo (152×152 m) y suben/bajan por la rampa de la Nave. Espacio toma foto por sus ojos.'}
+                    : 'Flechas/WASD mueven a WALL-E por el mundo (152×152 m) y suben/bajan por la rampa de la Cabina AngelSpace. Espacio toma foto por sus ojos.'}
                 </p>
               </section>
 
               <section style={styles.card}>
                 <div style={styles.sectionHeaderRow}>
-                  <h2 style={{ ...styles.cardTitle, margin: 0 }}>Nave Nodriza y Refugio</h2>
+                  <h2 style={{ ...styles.cardTitle, margin: 0, display: 'inline-flex', alignItems: 'center', gap: 7 }}>
+                    <AngelSpaceLogo size={22} />
+                    <span>Cabina AngelSpace y Refugio</span>
+                  </h2>
                   <span
                     className="font-mono-tabular"
                     style={{
@@ -1533,7 +1553,7 @@ function WallyWorldApp({ room }: { room: string }) {
                   </span>
                 </div>
                 <p style={{ margin: '8px 0', fontSize: 12, color: '#94a3b8' }}>
-                  Abre este enlace en otra pestaña o dispositivo para controlar a WALLY a distancia en tiempo real:
+                  Abre este enlace en otra pestaña o dispositivo para controlar a WALL-E a distancia en tiempo real:
                 </p>
                 <div style={styles.remoteLinkBox} className="font-mono-tabular">
                   <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -2199,7 +2219,7 @@ function WallyWorldApp({ room }: { room: string }) {
                       },
                       {
                         ok: hab.isSheltered,
-                        label: hab.isSheltered ? 'WALLY dentro de bahía' : 'Subir WALLY a la Nave Nodriza',
+                        label: hab.isSheltered ? 'WALL-E dentro de bahía' : 'Subir WALL-E a Cabina AngelSpace',
                       },
                       {
                         ok: hab.airlockSealed,
@@ -2688,7 +2708,7 @@ function WallyWorldApp({ room }: { room: string }) {
                   <div style={styles.eyeCamReticleCircle} />
                 </div>
                 <div style={styles.eyeCamBottomHud} className="font-mono-tabular">
-                  <span>OJOS WALLY · {headingDeg.toFixed(0)}°</span>
+                  <span>OJOS WALL-E · {headingDeg.toFixed(0)}°</span>
                   <span>·</span>
                   <span>ÓPTICA {hil.optical_visibility_pct}%</span>
                   <span>·</span>
@@ -2784,7 +2804,7 @@ function WallyWorldApp({ room }: { room: string }) {
                 }}
               >
                 <option value="follow_ship">Vista: Seguir Nave</option>
-                <option value="eye_cam">Vista: Ojos de WALLY</option>
+                <option value="eye_cam">Vista: Ojos de WALL-E</option>
                 <option value="drone_cam">Vista: Dron Aéreo</option>
                 <option value="orbital">Vista: Orbital</option>
                 <option value="slam_top">Vista: Mapa SLAM</option>
@@ -2894,7 +2914,7 @@ function WallyWorldApp({ room }: { room: string }) {
         <aside style={styles.sidebar}>
           <section style={styles.card}>
             <div style={styles.sectionHeaderRow}>
-              <h2 style={{ ...styles.cardTitle, margin: 0 }}>Fotos por Ojos de WALLY ({photos.length})</h2>
+              <h2 style={{ ...styles.cardTitle, margin: 0 }}>Fotos por Ojos de WALL-E ({photos.length})</h2>
               <button
                 type="button"
                 style={styles.btnSecondary}
@@ -2905,7 +2925,7 @@ function WallyWorldApp({ room }: { room: string }) {
             </div>
             {photos.length === 0 ? (
               <p style={{ margin: '8px 0 0 0', fontSize: 12, color: '#64748b' }}>
-                Pulsa &quot;Capturar&quot; o [Espacio] para tomar fotos desde las lentes ópticas de WALLY.
+                Pulsa &quot;Capturar&quot; o [Espacio] para tomar fotos desde las lentes ópticas de WALL-E.
               </p>
             ) : (
               <div style={styles.photoGallery}>
@@ -3529,7 +3549,7 @@ function generateSciencePostcardDataUrl(photo: CapturedPhoto): Promise<string> {
 
       ctx.fillStyle = '#f8fafc';
       ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
-      ctx.fillText(`WALLY LAB 3D · BITÁCORA DE CAMPO (${photo.planet.toUpperCase()})`, 32, 46);
+      ctx.fillText(`WALL-E LAB 3D · BITÁCORA DE CAMPO (${photo.planet.toUpperCase()})`, 32, 46);
       ctx.fillStyle = '#22d3ee';
       ctx.font = '500 13px "JetBrains Mono", monospace';
       ctx.fillText(
@@ -3537,6 +3557,28 @@ function generateSciencePostcardDataUrl(photo: CapturedPhoto): Promise<string> {
         32,
         66
       );
+
+      // NASA-inspired AngelSpace circular stamp on top-right of postcard header
+      const ax = w - 62;
+      const ay = 47;
+      ctx.fillStyle = '#0b3d91';
+      ctx.beginPath();
+      ctx.arc(ax, ay, 22, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      ctx.strokeStyle = '#fc3d21';
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(ax - 15, ay + 9);
+      ctx.quadraticCurveTo(ax, ay - 6, ax + 15, ay - 13);
+      ctx.stroke();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '800 7px "Plus Jakarta Sans", sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('ANGELSPACE', ax, ay + 3);
+      ctx.textAlign = 'left';
 
       // Left photo panel
       const px = 32;
