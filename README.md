@@ -1,10 +1,10 @@
 <div align="center">
 
-# WALLY Lab 3D
+# WALL-E Lab 3D
 
 ### Un laboratorio robótico para explorar mundos que están fuera de este mundo.
 
-Simula una misión interplanetaria, conduce a WALLY por un terreno 3D y controla el rover a distancia desde otra pantalla.
+Simula una misión interplanetaria, conduce a WALL-E por un terreno 3D y controla el rover a distancia desde otra pantalla.
 
 [![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
 [![Three.js](https://img.shields.io/badge/Three.js-3D-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
@@ -13,18 +13,18 @@ Simula una misión interplanetaria, conduce a WALLY por un terreno 3D y controla
 
 <br />
 
-![Ilustración de WALLY explorando un paisaje planetario junto a una nave y telemetría de misión](docs/wally-mission.svg)
+![Ilustración de WALL-E explorando un paisaje planetario junto a una nave y telemetría de misión](docs/wally-mission.svg)
 
 </div>
 
 ## Explora la misión
 
-WALLY es un simulador interactivo en el navegador: una nave llega a distintos destinos, despliega un rover y convierte la exploración en una experiencia visual y práctica. Observa el entorno en 3D, conduce, recoge muestras y sigue el estado de la misión en tiempo real.
+WALL-E es un simulador interactivo en el navegador: una nave llega a distintos destinos, despliega un rover y convierte la exploración en una experiencia visual y práctica. Observa el entorno en 3D, conduce, recoge muestras y sigue el estado de la misión en tiempo real.
 
 ## Lo que puedes hacer
 
 - **Explorar en 3D:** recorre paisajes planetarios con terreno, obstáculos, nave, rover y drones.
-- **Pilotar a WALLY:** conduce con las flechas o `WASD`; usa la cámara y la vista de los ojos del rover para orientarte.
+- **Pilotar a WALL-E:** conduce con las flechas o `WASD`; usa la cámara y la vista de los ojos del rover para orientarte.
 - **Planificar misiones:** configura origen, destino y duración, y avanza la misión paso a paso o en reproducción continua.
 - **Experimentar en el laboratorio:** inspecciona telemetría, SLAM, LiDAR, condiciones meteorológicas, comunicaciones y sistemas del rover.
 - **Probar escenarios:** cambia el clima, recoge muestras, gestiona recursos y explora retos de comunicación con latencia y pérdida de señal.
@@ -59,7 +59,7 @@ bun run start
 
 Con el simulador abierto, visita `http://localhost:3000/?remote` en otra pestaña o dispositivo que pueda acceder al servidor. Ambos controles se conectan a la misma sala (`wally-lab` por defecto); también puedes elegir otra sala con `?room=nombre`.
 
-El acceso remoto necesita que el dispositivo pueda conectarse al servidor donde se ejecuta WALLY. En una red local, usa la dirección IP de ese equipo en lugar de `localhost`.
+El acceso remoto necesita que el dispositivo pueda conectarse al servidor donde se ejecuta WALL-E. En una red local, usa la dirección IP de ese equipo en lugar de `localhost`.
 
 ## Tecnologías
 
@@ -86,6 +86,6 @@ Las ideas, reportes de errores y mejoras son bienvenidos. Abre un *issue* para c
 
 <div align="center">
 
-**WALLY Lab 3D — explora, experimenta y vuelve a intentarlo.**
+**WALL-E Lab 3D — explora, experimenta y vuelve a intentarlo.**
 
 </div>
