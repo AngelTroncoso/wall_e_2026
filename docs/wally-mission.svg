@@ -1,0 +1,119 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="640" viewBox="0 0 1200 640" fill="none" role="img" aria-labelledby="title description">
+  <title id="title">WALLY explora un planeta</title>
+  <desc id="description">Ilustración de una nave, un rover explorador, un planeta y datos holográficos en un paisaje espacial.</desc>
+  <defs>
+    <linearGradient id="sky" x1="120" y1="24" x2="1057" y2="664" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#101A35"/>
+      <stop offset=".52" stop-color="#101326"/>
+      <stop offset="1" stop-color="#241630"/>
+    </linearGradient>
+    <linearGradient id="planet" x1="854" y1="61" x2="1101" y2="367" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFCE86"/>
+      <stop offset=".48" stop-color="#D5795C"/>
+      <stop offset="1" stop-color="#784060"/>
+    </linearGradient>
+    <linearGradient id="ground" x1="609" y1="363" x2="610" y2="650" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#87514B"/>
+      <stop offset="1" stop-color="#30223C"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="682" y1="173" x2="815" y2="297" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#C3F7FF" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#48BDD1" stop-opacity=".45"/>
+    </linearGradient>
+    <linearGradient id="rover" x1="401" y1="312" x2="633" y2="455" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#FFD99D"/>
+      <stop offset="1" stop-color="#D99062"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 179 -179 0 767 370)" gradientUnits="userSpaceOnUse">
+      <stop stop-color="#F39B6D" stop-opacity=".28"/>
+      <stop offset="1" stop-color="#F39B6D" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="grid" width="38" height="38" patternUnits="userSpaceOnUse">
+      <path d="M38 0H0V38" stroke="#9EB3DF" stroke-opacity=".09"/>
+    </pattern>
+    <filter id="shadow" x="360" y="280" width="337" height="220" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse">
+      <feGaussianBlur stdDeviation="13"/>
+    </filter>
+  </defs>
+
+  <rect width="1200" height="640" rx="28" fill="url(#sky)"/>
+  <rect width="1200" height="640" rx="28" fill="url(#grid)"/>
+  <circle cx="776" cy="376" r="180" fill="url(#glow)"/>
+
+  <g fill="#F4F4ED">
+    <circle cx="87" cy="88" r="2"/><circle cx="215" cy="162" r="1.5"/><circle cx="344" cy="75" r="2"/>
+    <circle cx="450" cy="185" r="1.5"/><circle cx="551" cy="93" r="2"/><circle cx="628" cy="213" r="1.5"/>
+    <circle cx="1005" cy="101" r="2"/><circle cx="1127" cy="202" r="1.5"/><circle cx="939" cy="269" r="1.5"/>
+    <circle cx="1091" cy="62" r="1.5"/><circle cx="272" cy="270" r="1.5"/><circle cx="144" cy="322" r="2"/>
+  </g>
+  <g stroke="#91DCEB" stroke-linecap="round" stroke-opacity=".6">
+    <path d="M103 211v14m-7-7h14"/><path d="M392 127v12m-6-6h12"/><path d="M937 156v14m-7-7h14"/>
+  </g>
+
+  <circle cx="987" cy="211" r="143" fill="url(#planet)"/>
+  <path d="M851 238c72-24 154-26 274 5M868 284c62-16 121-12 212 17M900 129c57 21 112 22 161-3" stroke="#FFE0AE" stroke-opacity=".2" stroke-width="15"/>
+  <path d="M861 239c59 17 102 11 158-5 43-12 74-11 110-2" stroke="#773E4D" stroke-opacity=".32" stroke-width="8"/>
+  <ellipse cx="987" cy="211" rx="184" ry="33" transform="rotate(-16 987 211)" stroke="#FFC98A" stroke-opacity=".33"/>
+
+  <path d="M0 450c114-39 213-52 321-30 118 24 179 36 306 4 109-28 214-43 335-10 89 24 159 32 238 8v218H0V450Z" fill="url(#ground)"/>
+  <path d="M0 516c177-56 289-7 435-23 125-14 239-69 395-41 145 26 233 51 370 10v178H0V516Z" fill="#38283F" fill-opacity=".72"/>
+  <path d="M0 580c190-28 320-14 465-28 208-20 312-52 484-25 91 14 178 31 251 8" stroke="#F0A46E" stroke-opacity=".2" stroke-width="2"/>
+  <path d="m109 470 28-17 42 5 18 20-30 9-44-3-14-14Zm776-34 25-16 45 4 20 18-34 8-41-2-15-12Z" fill="#D59371" fill-opacity=".5"/>
+  <path d="m243 524 31-20 49 6 16 15-24 8-52 2-20-11Zm630 66 38-17 43 4 26 19-33 10-56-5-18-11Z" fill="#BC7D67" fill-opacity=".38"/>
+
+  <g opacity=".78" stroke="#8FE7EE" stroke-width="1.5">
+    <path d="M240 299h140l38 43"/><path d="M242 313h98l34 34"/>
+    <circle cx="240" cy="299" r="4" fill="#8FE7EE"/>
+  </g>
+  <g fill="#B5E7E8" font-family="monospace">
+    <text x="89" y="282" font-size="12" letter-spacing="2">MISSION 04 / SURFACE OPS</text>
+    <text x="89" y="306" font-size="18" font-weight="700">MARS · 12.4° N</text>
+    <text x="89" y="329" font-size="11" opacity=".65">SIGNAL RELAY ONLINE</text>
+  </g>
+
+  <g transform="translate(658 95)">
+    <path d="m104 41 36 61-20 83H35l-19-83 39-61h49Z" fill="#DCE8EC" fill-opacity=".13" stroke="#D3EDF2" stroke-opacity=".72" stroke-width="2"/>
+    <path d="m55 50 28-24 24 24 28 44-22 8H38l-21-9 38-43Z" fill="#E8F2ED" fill-opacity=".82"/>
+    <path d="m62 51 22-18 17 18 27 41H40l22-41Z" fill="url(#glass)" stroke="#C9F7FA" stroke-opacity=".8"/>
+    <path d="M36 100h111M47 125h91M56 150h72" stroke="#F3C991" stroke-opacity=".72"/>
+    <path d="M18 105 0 123l21 8m120-26 19 18-18 8" stroke="#D3EDF2" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M74 187v28m31-28v28" stroke="#B8D7D9" stroke-width="4"/>
+    <path d="M72 211h38l-7 9H78l-6-9Z" fill="#F3C991"/>
+    <circle cx="84" cy="105" r="5" fill="#B8F4F7"/>
+    <path d="M84 105v28m-8-4 8 4 8-4" stroke="#8FE7EE" stroke-width="1.5"/>
+    <path d="M84 219v31" stroke="#8FE7EE" stroke-dasharray="4 5" opacity=".7"/>
+  </g>
+
+  <ellipse cx="526" cy="446" rx="157" ry="27" fill="#100F20" fill-opacity=".55" filter="url(#shadow)"/>
+  <g transform="translate(390 291)">
+    <path d="m83 34-44-23-8-33 53 24 20 22m96 10 43-22 9-33-53 24-19 22" fill="#C5D8D6" stroke="#F6D4A1" stroke-width="3" stroke-linejoin="round"/>
+    <path d="m34-15-10-25 67 19 2 22-59-16Zm216 0 10-25-67 19-2 22 59-16Z" fill="#5791B5" stroke="#B5DAE7" stroke-width="2"/>
+    <path d="M82 34h113l30 55-17 76H65L48 89l34-55Z" fill="url(#rover)" stroke="#FFE5B6" stroke-width="3"/>
+    <path d="M106 47h64l18 37h-99l17-37Z" fill="#263544" stroke="#9ED8E2" stroke-width="2"/>
+    <circle cx="139" cy="67" r="10" fill="#8FE7EE"/>
+    <circle cx="139" cy="67" r="4" fill="#F7FEF0"/>
+    <path d="M84 106h118m-99 18h80m-68 20h57" stroke="#9F594B" stroke-opacity=".56" stroke-width="4" stroke-linecap="round"/>
+    <path d="M43 92H5l-20 26 9 10 45-9m177-27h23l26 22-7 12-43-8" fill="none" stroke="#E8BD83" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="m-11 119-14 12 16 6 13-7m257-1 14 8 12-8-12-11" fill="#DDE5DD" stroke="#E8BD83" stroke-width="3" stroke-linejoin="round"/>
+    <rect x="61" y="151" width="160" height="39" rx="18" fill="#1C202B" stroke="#D9B27F" stroke-width="4"/>
+    <circle cx="92" cy="170" r="12" fill="#303541" stroke="#F4C982" stroke-width="3"/>
+    <circle cx="141" cy="170" r="12" fill="#303541" stroke="#F4C982" stroke-width="3"/>
+    <circle cx="190" cy="170" r="12" fill="#303541" stroke="#F4C982" stroke-width="3"/>
+    <path d="M230 91v-31m0 0 17-17m-17 17-17-17" stroke="#D8E9DB" stroke-width="4" stroke-linecap="round"/>
+    <circle cx="230" cy="59" r="5" fill="#8FE7EE"/>
+    <path d="M239 57q16 4 19 17m-17-24q26 6 31 28" stroke="#8FE7EE" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>
+    <path d="M30 137h20m192 0h19" stroke="#8FE7EE" stroke-width="3" stroke-linecap="round"/>
+  </g>
+
+  <g transform="translate(64 555)">
+    <rect width="246" height="48" rx="12" fill="#111A2B" fill-opacity=".78" stroke="#7696BB" stroke-opacity=".25"/>
+    <circle cx="23" cy="24" r="5" fill="#80E1C1"/>
+    <text x="39" y="21" fill="#D8E5F0" font-family="monospace" font-size="11" letter-spacing="1">ROVER STATUS</text>
+    <text x="39" y="37" fill="#80E1C1" font-family="monospace" font-size="11">EXPLORING · SLAM 78.4%</text>
+  </g>
+  <g transform="translate(908 547)">
+    <rect width="225" height="57" rx="12" fill="#111A2B" fill-opacity=".78" stroke="#7696BB" stroke-opacity=".25"/>
+    <text x="17" y="23" fill="#D8E5F0" font-family="monospace" font-size="10" letter-spacing="1">LOCAL TIME</text>
+    <text x="17" y="43" fill="#F8D49F" font-family="monospace" font-size="15">SOL 042 · 14:32</text>
+  </g>
+</svg>
