@@ -8,6 +8,7 @@ import {
   MissionPhase,
   Planet,
   SHIP_HABITAT_BOUNDS,
+  SurfaceFeature,
   Vec3,
   buildSrmTrajectory,
   buildTransferTrajectory,
@@ -15,7 +16,7 @@ import {
   terrainHeightAt,
 } from '../engine/wallyEngine';
 
-export type CameraPreset = 'orbital' | 'slam_top' | 'follow_ship' | 'eye_cam';
+export type CameraPreset = 'orbital' | 'slam_top' | 'follow_ship' | 'eye_cam' | 'drone_cam';
 
 export interface SceneLayers {
   showSlam: boolean;
@@ -567,6 +568,94 @@ function buildCargoCartRig(): CargoCartRig {
   return { group, wheelPivots, tailLightMat, rockPool };
 }
 
+interface ScoutDroneRig {
+  group: THREE.Group;
+  upperRotor: THREE.Group;
+  lowerRotor: THREE.Group;
+  scanCone: THREE.Mesh;
+  droneCamera: THREE.PerspectiveCamera;
+  statusMat: THREE.MeshStandardMaterial;
+}
+
+function buildScoutDroneRig(aspect: number): ScoutDroneRig {
+  const group = new THREE.Group();
+  group.visible = false;
+
+  // Gold Kapton avionics cube
+  addBox(group, [0, 0, 0], [0.42, 0.42, 0.34], '#eab308', {
+    roughness: 0.25,
+    metalness: 0.85,
+  });
+  // Carbon-fiber rotor mast
+  addCylinder(group, [0, 0, 0.36], 0.04, 0.54, 'z', '#334155', undefined, 0.7);
+  // Top solar panel cap
+  addBox(group, [0, 0, 0.64], [0.68, 0.44, 0.04], '#1d4ed8', {
+    roughness: 0.18,
+    metalness: 0.82,
+  });
+
+  // Coaxial counter-rotating carbon blades
+  const upperRotor = new THREE.Group();
+  upperRotor.position.set(0, 0, 0.54);
+  addBox(upperRotor, [0, 0, 0], [1.75, 0.11, 0.02], '#e2e8f0', { roughness: 0.3, metalness: 0.5 });
+  group.add(upperRotor);
+
+  const lowerRotor = new THREE.Group();
+  lowerRotor.position.set(0, 0, 0.42);
+  addBox(lowerRotor, [0, 0, 0], [0.11, 1.75, 0.02], '#94a3b8', { roughness: 0.3, metalness: 0.5 });
+  group.add(lowerRotor);
+
+  // 4 lightweight splayed landing legs
+  for (const sx of [-1, 1]) {
+    for (const sy of [-1, 1]) {
+      const leg = addBox(group, [sx * 0.28, sy * 0.28, -0.26], [0.04, 0.04, 0.52], '#64748b', {
+        roughness: 0.4,
+        metalness: 0.7,
+      });
+      leg.rotation.x = -sy * 0.32;
+      leg.rotation.y = sx * 0.32;
+    }
+  }
+
+  const statusMat = new THREE.MeshStandardMaterial({
+    color: '#22d3ee',
+    emissive: '#22d3ee',
+    emissiveIntensity: 1.2,
+  });
+  const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 12), statusMat);
+  beacon.position.set(0, -0.24, 0);
+  group.add(beacon);
+
+  // Translucent downward LiDAR/optical reconnaissance cone
+  const coneGeom = new THREE.ConeGeometry(2.1, 4.2, 20, 1, true);
+  coneGeom.rotateX(-Math.PI / 2);
+  const scanCone = new THREE.Mesh(
+    coneGeom,
+    new THREE.MeshBasicMaterial({
+      color: '#06b6d4',
+      transparent: true,
+      opacity: 0.14,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  scanCone.position.set(0, 0, -2.25);
+  group.add(scanCone);
+
+  // Downward-forward aerial reconnaissance camera
+  const droneCamera = new THREE.PerspectiveCamera(66, aspect, 0.12, 240);
+  droneCamera.position.set(0, -0.28, -0.22);
+  const basis = new THREE.Matrix4().makeBasis(
+    new THREE.Vector3(-1, 0, 0),
+    new THREE.Vector3(0, 0.52, 0.85).normalize(),
+    new THREE.Vector3(0, 0.85, -0.52).normalize()
+  );
+  droneCamera.quaternion.setFromRotationMatrix(basis);
+  group.add(droneCamera);
+
+  return { group, upperRotor, lowerRotor, scanCone, droneCamera, statusMat };
+}
+
 interface ForceArrowHandle {
   group: THREE.Group;
   shaft: THREE.Mesh;
@@ -710,11 +799,13 @@ function buildTerrainMesh(planet: Planet, maxAnisotropy: number, span = 92): THR
 
 interface BaseLanderRig {
   group: THREE.Group;
+  baseZ: number;
   rampPivot: THREE.Group;
   deployedRampAngle: number;
   closedRampAngle: number;
   bayStatusMat: THREE.MeshStandardMaterial;
   beaconMat: THREE.MeshStandardMaterial;
+  thrusterFlame: THREE.Mesh;
 }
 
 function buildBaseLanderOutpost(planet: Planet): BaseLanderRig {
@@ -949,13 +1040,32 @@ function buildBaseLanderOutpost(planet: Planet): BaseLanderRig {
   shipLabel.position.set(0, 1.4, roofZ + 3.6);
   lander.add(shipLabel);
 
+  // Emergency ascent thruster flame (hidden until launchWindow.launched)
+  const flameGeom = new THREE.ConeGeometry(2.2, 6.2, 18, 1, true);
+  flameGeom.rotateX(-Math.PI / 2);
+  const thrusterFlame = new THREE.Mesh(
+    flameGeom,
+    new THREE.MeshBasicMaterial({
+      color: '#fb923c',
+      transparent: true,
+      opacity: 0.82,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  thrusterFlame.position.set(0, 0.1, deckZ - 3.6);
+  thrusterFlame.visible = false;
+  lander.add(thrusterFlame);
+
   return {
     group: lander,
+    baseZ: gz,
     rampPivot,
     deployedRampAngle,
     closedRampAngle,
     bayStatusMat,
     beaconMat,
+    thrusterFlame,
   };
 }
 
@@ -990,6 +1100,143 @@ function makeLabelSprite(title: string, subtitle: string, accent = '#22d3ee'): T
   const sprite = new THREE.Sprite(mat);
   sprite.scale.set(3.2, 1.2, 1);
   return sprite;
+}
+
+function buildSurfaceFeatureMesh(feat: SurfaceFeature): THREE.Group {
+  const g = new THREE.Group();
+  const [fx, fy, fz] = feat.position;
+  g.position.set(fx, fy, fz);
+
+  const mainMat = new THREE.MeshStandardMaterial({
+    color: feat.color,
+    roughness: feat.kind === 'meteorite' ? 0.28 : feat.kind === 'ice_crystal' ? 0.18 : 0.78,
+    metalness: feat.kind === 'meteorite' ? 0.85 : feat.kind === 'hematite_spheres' ? 0.55 : 0.15,
+    transparent: feat.kind === 'ice_crystal',
+    opacity: feat.kind === 'ice_crystal' ? 0.88 : 1.0,
+  });
+
+  if (feat.kind === 'hematite_spheres') {
+    for (let i = 0; i < 9; i++) {
+      const ang = (i / 9) * Math.PI * 2;
+      const dist = i === 0 ? 0 : 0.45 + (i % 3) * 0.35;
+      const r = 0.22 + (i % 3) * 0.09;
+      const sphere = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 14), mainMat);
+      sphere.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, r * 0.85);
+      sphere.castShadow = true;
+      g.add(sphere);
+    }
+  } else if (feat.kind === 'lava_tube') {
+    const arch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.85, 0.55, 10, 22, Math.PI),
+      mainMat
+    );
+    arch.rotation.x = Math.PI / 2;
+    arch.position.set(0, 0, 0.15);
+    arch.castShadow = true;
+    arch.receiveShadow = true;
+    g.add(arch);
+    const cavern = new THREE.Mesh(
+      new THREE.CircleGeometry(1.55, 18),
+      new THREE.MeshBasicMaterial({ color: '#030509' })
+    );
+    cavern.position.set(0, 0, 0.08);
+    g.add(cavern);
+  } else if (feat.kind === 'delta_clay' || feat.kind === 'stromatolite') {
+    const layersCount = feat.kind === 'stromatolite' ? 4 : 3;
+    for (let i = 0; i < layersCount; i++) {
+      const r = feat.radius * (0.95 - i * 0.22);
+      const h = 0.34;
+      const disc = new THREE.Mesh(
+        new THREE.CylinderGeometry(r * 0.85, r, h, feat.kind === 'stromatolite' ? 14 : 7),
+        mainMat
+      );
+      disc.rotation.x = Math.PI / 2;
+      disc.position.set((i % 2) * 0.18, 0, h * 0.5 + i * h * 0.9);
+      disc.castShadow = true;
+      disc.receiveShadow = true;
+      g.add(disc);
+    }
+  } else if (feat.kind === 'meteorite') {
+    const chunk = new THREE.Mesh(new THREE.IcosahedronGeometry(0.95, 1), mainMat);
+    chunk.scale.set(1.25, 0.95, 0.78);
+    chunk.position.set(0, 0, 0.62);
+    chunk.castShadow = true;
+    g.add(chunk);
+  } else if (feat.kind === 'ice_crystal') {
+    for (let i = 0; i < 6; i++) {
+      const ang = (i / 6) * Math.PI * 2;
+      const dist = i === 0 ? 0 : 0.65;
+      const h = i === 0 ? 2.1 : 1.15 + (i % 2) * 0.45;
+      const spire = new THREE.Mesh(new THREE.ConeGeometry(0.32, h, 6), mainMat);
+      spire.rotation.x = Math.PI / 2 + (i === 0 ? 0 : 0.18 * Math.sin(ang));
+      spire.rotation.y = i === 0 ? 0 : 0.18 * Math.cos(ang);
+      spire.position.set(Math.cos(ang) * dist, Math.sin(ang) * dist, h * 0.42);
+      spire.castShadow = true;
+      g.add(spire);
+    }
+  } else if (feat.kind === 'geyser' || feat.kind === 'sulfur_fumarole') {
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.35, 1.1, 14, 1, false), mainMat);
+    cone.rotation.x = Math.PI / 2;
+    cone.position.set(0, 0, 0.52);
+    cone.castShadow = true;
+    g.add(cone);
+    const ventMat = new THREE.MeshStandardMaterial({
+      color: feat.accentColor,
+      emissive: feat.accentColor,
+      emissiveIntensity: 0.95,
+    });
+    const vent = new THREE.Mesh(new THREE.CircleGeometry(0.36, 12), ventMat);
+    vent.position.set(0, 0, 1.09);
+    g.add(vent);
+  } else if (feat.kind === 'methane_lake') {
+    const pool = new THREE.Mesh(
+      new THREE.CylinderGeometry(feat.radius, feat.radius * 1.06, 0.12, 24),
+      new THREE.MeshStandardMaterial({
+        color: '#091526',
+        roughness: 0.08,
+        metalness: 0.85,
+      })
+    );
+    pool.rotation.x = Math.PI / 2;
+    pool.position.set(0, 0, 0.08);
+    pool.receiveShadow = true;
+    g.add(pool);
+  } else {
+    // scarp_ridge
+    const slab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.95, 1.45), mainMat);
+    slab.position.set(0, 0, 0.65);
+    slab.rotation.y = 0.25;
+    slab.castShadow = true;
+    g.add(slab);
+  }
+
+  // Subtle surface ring indicating discovery / sampled status
+  const ringColor = feat.sampled ? '#22c55e' : feat.scanned ? '#06b6d4' : feat.accentColor;
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(feat.radius + 0.25, feat.radius + 0.42, 32),
+    new THREE.MeshBasicMaterial({
+      color: ringColor,
+      transparent: true,
+      opacity: feat.sampled ? 0.35 : 0.7,
+      side: THREE.DoubleSide,
+      depthWrite: false,
+    })
+  );
+  ring.position.set(0, 0, 0.12);
+  g.add(ring);
+
+  if (feat.scanned) {
+    const label = makeLabelSprite(
+      feat.name.split('(')[0].trim().slice(0, 22),
+      feat.sampled ? 'Muestreado' : feat.elementComposition.slice(0, 24),
+      feat.sampled ? '#22c55e' : feat.accentColor
+    );
+    label.position.set(0, 0, 2.9);
+    label.scale.set(2.8, 1.05, 1);
+    g.add(label);
+  }
+
+  return g;
 }
 
 function disposeObject3D(obj: THREE.Object3D): void {
@@ -1046,6 +1293,7 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     controls: OrbitControls;
     worldGroup: THREE.Group;
     heroRig: ArticulatedWalleRig;
+    scoutDroneRig: ScoutDroneRig;
     landerRigRef: { current: BaseLanderRig | null };
     dynamicGroup: THREE.Group;
     envTexture: THREE.Texture;
@@ -1174,6 +1422,29 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     const cargoCartRig = buildCargoCartRig();
     worldGroup.add(cargoCartRig.group);
 
+    const scoutDroneRig = buildScoutDroneRig(width / height);
+    worldGroup.add(scoutDroneRig.group);
+
+    // Pre-allocated pool of 16 Dropped RF Breadcrumb Beacons inside worldGroup (Zero-GC)
+    const BEACON_POOL_MAX = 16;
+    const beaconPool: Array<{ group: THREE.Group; ledMat: THREE.MeshStandardMaterial }> = [];
+    for (let i = 0; i < BEACON_POOL_MAX; i++) {
+      const bg = new THREE.Group();
+      bg.visible = false;
+      addCylinder(bg, [0, 0, 0.14], 0.24, 0.22, 'z', '#334155', undefined, 0.6);
+      addCylinder(bg, [0, 0, 0.68], 0.04, 1.05, 'z', '#94a3b8', undefined, 0.7);
+      const ledMat = new THREE.MeshStandardMaterial({
+        color: '#22d3ee',
+        emissive: '#22d3ee',
+        emissiveIntensity: 1.4,
+      });
+      const led = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 12), ledMat);
+      led.position.set(0, 0, 1.24);
+      bg.add(led);
+      worldGroup.add(bg);
+      beaconPool.push({ group: bg, ledMat });
+    }
+
     const forceVectorsRig = buildForceVectorsRig();
     worldGroup.add(forceVectorsRig.root);
 
@@ -1227,8 +1498,8 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     weatherLines.frustumCulled = false;
     worldGroup.add(weatherLines);
 
-    // Real-time Base/Relay Line-of-Sight Link Beam inside worldGroup
-    const losPositions = new Float32Array(12); // up to 2 segments (rover -> drone -> base)
+    // Real-time Base/Relay/Beacon Line-of-Sight Link Beam inside worldGroup
+    const losPositions = new Float32Array(24); // up to 4 segments (rover -> beacon/drone -> base)
     const losGeom = new THREE.BufferGeometry();
     const losAttr = new THREE.BufferAttribute(losPositions, 3);
     losAttr.setUsage(THREE.DynamicDrawUsage);
@@ -1241,6 +1512,31 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     const losLine = new THREE.LineSegments(losGeom, losMat);
     losLine.frustumCulled = false;
     worldGroup.add(losLine);
+
+    // Pre-allocated Planetary Plume Particles (Cryo-geysers, CO2 vents & Sulfur fumaroles)
+    const PLUME_PT_COUNT = 120;
+    const plumeOffsets = new Float32Array(PLUME_PT_COUNT * 3);
+    const plumePositions = new Float32Array(PLUME_PT_COUNT * 3);
+    for (let i = 0; i < PLUME_PT_COUNT; i++) {
+      plumeOffsets[i * 3] = (Math.random() - 0.5) * 0.6;
+      plumeOffsets[i * 3 + 1] = (Math.random() - 0.5) * 0.6;
+      plumeOffsets[i * 3 + 2] = Math.random() * 5.2;
+    }
+    const plumeGeom = new THREE.BufferGeometry();
+    const plumeAttr = new THREE.BufferAttribute(plumePositions, 3);
+    plumeAttr.setUsage(THREE.DynamicDrawUsage);
+    plumeGeom.setAttribute('position', plumeAttr);
+    const plumeMat = new THREE.PointsMaterial({
+      color: '#bae6fd',
+      size: 0.34,
+      transparent: true,
+      opacity: 0.62,
+      depthWrite: false,
+    });
+    const plumePoints = new THREE.Points(plumeGeom, plumeMat);
+    plumePoints.visible = false;
+    plumePoints.frustumCulled = false;
+    worldGroup.add(plumePoints);
 
     if (!isSoftwareGl) {
       renderer.compile(scene, camera);
@@ -1255,6 +1551,7 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
       controls,
       worldGroup,
       heroRig,
+      scoutDroneRig,
       landerRigRef,
       dynamicGroup,
       envTexture,
@@ -1299,9 +1596,16 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
       const onMetalDeck = hab.isSheltered || hab.isOnRamp;
       const sinkOffsetM = onMetalDeck ? 0 : m.lab.terramechanics.sinkageCm * 0.008;
 
-      // Animate Spaceship Lander Ramp & Hangar Status Strip
+      // Animate Spaceship Lander Ramp, Hangar Status Strip, & Emergency Launch Ascent
       const landerRig = landerRigRef.current;
+      const launchZOffset = m.lab.launchWindow.launched ? m.lab.launchWindow.launchProgress * 32 : 0;
       if (landerRig) {
+        landerRig.group.position.z = landerRig.baseZ + launchZOffset;
+        landerRig.thrusterFlame.visible = m.lab.launchWindow.launched && m.lab.launchWindow.launchProgress < 0.98;
+        if (landerRig.thrusterFlame.visible) {
+          const fl = 0.85 + 0.25 * Math.sin(elapsed * 32);
+          landerRig.thrusterFlame.scale.set(1, 1, fl);
+        }
         const targetRamp = hab.rampOpen ? landerRig.deployedRampAngle : landerRig.closedRampAngle;
         landerRig.rampPivot.rotation.x = THREE.MathUtils.damp(
           landerRig.rampPivot.rotation.x,
@@ -1322,12 +1626,47 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         landerRig.beaconMat.emissive.set(hab.isSheltered ? '#22c55e' : '#38bdf8');
       }
 
-      // Update ship position & heading (with physical track sinkage on soil only)
+      // Update ship position & heading (with physical track sinkage on soil, or lifting with launched lander)
       const tPos = targetShipRef.current;
-      _targetShipPos.set(tPos[0], tPos[1], tPos[2] - sinkOffsetM);
+      _targetShipPos.set(tPos[0], tPos[1], tPos[2] - sinkOffsetM + (hab.isSheltered ? launchZOffset : 0));
       heroRig.group.position.x = THREE.MathUtils.damp(heroRig.group.position.x, _targetShipPos.x, 14, dt);
       heroRig.group.position.y = THREE.MathUtils.damp(heroRig.group.position.y, _targetShipPos.y, 14, dt);
       heroRig.group.position.z = THREE.MathUtils.damp(heroRig.group.position.z, _targetShipPos.z, 14, dt);
+
+      // Update Aerial Scout Drone (Ingenuity / RCS Hopper) Zero-GC
+      const sd = m.lab.scoutDrone;
+      scoutDroneRig.group.visible = sd.deployed;
+      if (sd.deployed) {
+        scoutDroneRig.group.position.x = THREE.MathUtils.damp(scoutDroneRig.group.position.x, sd.x, 10, dt);
+        scoutDroneRig.group.position.y = THREE.MathUtils.damp(scoutDroneRig.group.position.y, sd.y, 10, dt);
+        scoutDroneRig.group.position.z = THREE.MathUtils.damp(
+          scoutDroneRig.group.position.z,
+          sd.z + 0.14 * Math.sin(elapsed * 4.5),
+          10,
+          dt
+        );
+        scoutDroneRig.group.rotation.z = sd.headingRad;
+        scoutDroneRig.upperRotor.rotation.z = sd.rotorSpinRad;
+        scoutDroneRig.lowerRotor.rotation.z = -sd.rotorSpinRad * 1.05;
+        scoutDroneRig.scanCone.visible = scanVisibleRef.current;
+        const droneCol = sd.aheadSlopeDeg > 18 ? '#f59e0b' : '#22d3ee';
+        scoutDroneRig.statusMat.color.set(droneCol);
+        scoutDroneRig.statusMat.emissive.set(droneCol);
+      }
+
+      // Update Dropped RF Breadcrumb Beacons Pool (Zero-GC)
+      const beacons = m.lab.lavaTube.droppedBeacons;
+      for (let i = 0; i < BEACON_POOL_MAX; i++) {
+        const slot = beaconPool[i];
+        if (i < beacons.length) {
+          const b = beacons[i];
+          slot.group.visible = true;
+          slot.group.position.set(b.x, b.y, b.z);
+          slot.ledMat.emissiveIntensity = 0.75 + 0.85 * Math.abs(Math.sin(elapsed * 3.5 + i));
+        } else {
+          slot.group.visible = false;
+        }
+      }
 
       // Wind & sandstorm physical buffeting on chassis (zero inside sheltered bay)
       const windBuffetAmp =
@@ -1391,7 +1730,9 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         wp.rotation.x = rig.wheelSpinRad;
       }
 
+      const inTube = m.lab.lavaTube.inside;
       const isDarkScene =
+        inTube ||
         solar.sunElevationDeg < 10 ||
         solar.inShadow ||
         weather.condition === 'SANDSTORM' ||
@@ -1399,7 +1740,7 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
 
       if (heroRig.headLight) {
         heroRig.headLight.visible = rig.headlightOn;
-        heroRig.headLight.intensity = isDarkScene ? 135 : 42;
+        heroRig.headLight.intensity = inTube ? 190 : isDarkScene ? 135 : 42;
       }
 
       // Illuminate WALL-E's binocular eyes vibrantly at night / crater shadows / storms
@@ -1519,9 +1860,9 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         wy + sunSin * 64,
         wz - Math.sin(azRad) * sunCos * 64
       );
-      const dayFactor = THREE.MathUtils.clamp((solar.sunElevationDeg + 6) / 36, 0, 1);
+      const dayFactor = inTube ? 0.03 : THREE.MathUtils.clamp((solar.sunElevationDeg + 6) / 36, 0, 1);
       keyLight.intensity = THREE.MathUtils.lerp(0.08, 1.75, dayFactor);
-      hemiLight.intensity = THREE.MathUtils.lerp(0.20, 0.88, dayFactor);
+      hemiLight.intensity = THREE.MathUtils.lerp(inTube ? 0.10 : 0.20, 0.88, dayFactor);
       rimLight.intensity = THREE.MathUtils.lerp(0.32, 0.52, dayFactor);
 
       // Beacon danger indicator on WALL-E's antenna
@@ -1544,8 +1885,8 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         heroRig.beaconMat.emissiveIntensity = 0.75;
       }
 
-      // Live Line-of-Sight (LOS) Communication Beam (Direct vs Relay vs Occluded)
-      const baseAntZ = terrainHeightAt(0, 0, m.destinationPlanet) + 9.8;
+      // Live Line-of-Sight (LOS) Communication Beam (Direct vs Beacon/Drone Relay vs Occluded)
+      const baseAntZ = terrainHeightAt(0, 0, m.destinationPlanet) + 9.8 + launchZOffset;
       const rAntX = heroRig.group.position.x;
       const rAntY = heroRig.group.position.y;
       const rAntZ = heroRig.group.position.z + 4.4;
@@ -1563,22 +1904,27 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         losPositions[5] = baseAntZ;
         losAttr.needsUpdate = true;
       } else if (comms.relayedViaDroneId) {
-        const relay = m.sraim.units.find((u) => u.unit_id === comms.relayedViaDroneId);
-        if (relay) {
-          const dZ = terrainHeightAt(relay.position[0], relay.position[1], m.destinationPlanet) + 2.4;
+        const relayDrone = m.sraim.units.find((u) => u.unit_id === comms.relayedViaDroneId);
+        const relayBeacon = m.lab.lavaTube.droppedBeacons.find((b) => b.id === comms.relayedViaDroneId);
+        if (relayDrone || relayBeacon) {
+          const rx = relayDrone ? relayDrone.position[0] : relayBeacon!.x;
+          const ry = relayDrone ? relayDrone.position[1] : relayBeacon!.y;
+          const rz = relayDrone
+            ? terrainHeightAt(rx, ry, m.destinationPlanet) + 2.4
+            : relayBeacon!.z + 1.24;
           losLine.visible = true;
-          losMat.color.set('#06b6d4');
-          losMat.opacity = 0.78;
+          losMat.color.set(relayBeacon ? '#22d3ee' : '#06b6d4');
+          losMat.opacity = 0.82;
           losGeom.setDrawRange(0, 4);
           losPositions[0] = rAntX;
           losPositions[1] = rAntY;
           losPositions[2] = rAntZ;
-          losPositions[3] = relay.position[0];
-          losPositions[4] = relay.position[1];
-          losPositions[5] = dZ;
-          losPositions[6] = relay.position[0];
-          losPositions[7] = relay.position[1];
-          losPositions[8] = dZ;
+          losPositions[3] = rx;
+          losPositions[4] = ry;
+          losPositions[5] = rz;
+          losPositions[6] = rx;
+          losPositions[7] = ry;
+          losPositions[8] = rz;
           losPositions[9] = 0;
           losPositions[10] = 0;
           losPositions[11] = baseAntZ;
@@ -1601,11 +1947,13 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         losAttr.needsUpdate = true;
       }
 
-      // Atmospheric Fog & Sky adaptation to active Weather + Solar Night Cycle
+      // Atmospheric Fog & Sky adaptation to active Weather, Lava Tube Cavern & Solar Night Cycle
       const baseAtmo = getPlanetAtmosphere(m.destinationPlanet);
       _baseSkyColor.set(baseAtmo.sky).lerp(_nightSkyColor, 1 - dayFactor);
-      let targetFogDensity = baseAtmo.fogDensity;
-      if (weather.condition === 'SANDSTORM') {
+      let targetFogDensity = inTube ? 0.052 : baseAtmo.fogDensity;
+      if (inTube) {
+        _targetSkyColor.copy(_nightSkyColor);
+      } else if (weather.condition === 'SANDSTORM') {
         _targetSkyColor.copy(_baseSkyColor).lerp(_sandSkyColor, 0.82 * weather.intensity);
         targetFogDensity = baseAtmo.fogDensity + 0.036 * weather.intensity;
       } else if (weather.condition === 'RAIN') {
@@ -1760,6 +2108,27 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         weatherLines.visible = false;
       }
 
+      // Animate planetary geyser / fumarole / CO2 plumes (Zero-GC)
+      const plumeFeats = m.lab.surfaceFeatures.filter((f) => f.hasPlume);
+      if (plumeFeats.length > 0 && layers.showObstacles) {
+        plumePoints.visible = true;
+        plumeMat.color.set(m.destinationPlanet.name === 'venus' ? '#fde047' : '#bae6fd');
+        for (let i = 0; i < PLUME_PT_COUNT; i++) {
+          const feat = plumeFeats[i % plumeFeats.length];
+          const idx = i * 3;
+          let pz = plumeOffsets[idx + 2] + dt * (2.6 + (i % 5) * 0.35);
+          if (pz > 5.4) pz = 0.9;
+          plumeOffsets[idx + 2] = pz;
+          const spread = 0.16 * pz;
+          plumePositions[idx] = feat.position[0] + plumeOffsets[idx] * spread + Math.sin(elapsed * 2 + i) * 0.14;
+          plumePositions[idx + 1] = feat.position[1] + plumeOffsets[idx + 1] * spread + Math.cos(elapsed * 2 + i) * 0.14;
+          plumePositions[idx + 2] = feat.position[2] + pz;
+        }
+        plumeAttr.needsUpdate = true;
+      } else {
+        plumePoints.visible = false;
+      }
+
       if (heroRig.scanRing) {
         heroRig.scanRing.visible = scanVisibleRef.current;
         if (heroRig.scanRing.visible) {
@@ -1776,6 +2145,14 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
         heroRig.eyeCamera.updateProjectionMatrix();
         if (heroRig.scanRing) heroRig.scanRing.visible = false;
         renderer.render(scene, heroRig.eyeCamera);
+      } else if (mode === 'drone_cam' && sd.deployed) {
+        scoutDroneRig.group.updateMatrixWorld(true);
+        scoutDroneRig.droneCamera.aspect = camera.aspect;
+        scoutDroneRig.droneCamera.updateProjectionMatrix();
+        const prevCone = scoutDroneRig.scanCone.visible;
+        scoutDroneRig.scanCone.visible = false;
+        renderer.render(scene, scoutDroneRig.droneCamera);
+        scoutDroneRig.scanCone.visible = prevCone;
       } else {
         // Convert ship local (x, y, z) inside worldGroup (-90deg X) to Three.js world (x, z, -y)
         const sx = heroRig.group.position.x;
@@ -1865,15 +2242,18 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
 
     if (onExportViewportRef) {
       onExportViewportRef(() => {
+        const m = missionRef.current;
         const activeCam =
           cameraModeRef.current === 'eye_cam' && ctx.heroRig.eyeCamera
             ? ctx.heroRig.eyeCamera
+            : cameraModeRef.current === 'drone_cam' && m.lab.scoutDrone.deployed
+            ? ctx.scoutDroneRig.droneCamera
             : ctx.camera;
         ctx.renderer.render(ctx.scene, activeCam);
         const url = ctx.renderer.domElement.toDataURL('image/png');
         const a = document.createElement('a');
         a.href = url;
-        a.download = `wally_${missionRef.current.destinationPlanet.name}_t${missionRef.current.t}.png`;
+        a.download = `wally_${m.destinationPlanet.name}_t${m.t}.png`;
         a.click();
       });
     }
@@ -1881,23 +2261,38 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     if (onCapturePhotoRef) {
       onCapturePhotoRef((caption?: string): CapturedPhoto | null => {
         const m = missionRef.current;
-        const eyeCam = ctx.heroRig.eyeCamera;
-        if (!eyeCam) return null;
+        const useDroneCam = cameraModeRef.current === 'drone_cam' && m.lab.scoutDrone.deployed;
+        const activeCam = useDroneCam ? ctx.scoutDroneRig.droneCamera : ctx.heroRig.eyeCamera;
+        if (!activeCam) return null;
 
-        ctx.heroRig.group.updateMatrixWorld(true);
-        eyeCam.aspect = ctx.camera.aspect;
-        eyeCam.updateProjectionMatrix();
+        if (useDroneCam) {
+          ctx.scoutDroneRig.group.updateMatrixWorld(true);
+        } else {
+          ctx.heroRig.group.updateMatrixWorld(true);
+        }
+        activeCam.aspect = ctx.camera.aspect;
+        activeCam.updateProjectionMatrix();
 
         const wasRingVisible = ctx.heroRig.scanRing?.visible ?? false;
         if (ctx.heroRig.scanRing) ctx.heroRig.scanRing.visible = false;
 
-        ctx.renderer.render(ctx.scene, eyeCam);
+        ctx.renderer.render(ctx.scene, activeCam);
         const dataUrl = ctx.renderer.domElement.toDataURL('image/jpeg', 0.85);
 
         if (ctx.heroRig.scanRing) ctx.heroRig.scanRing.visible = wasRingVisible;
 
         const targetInfo = m.nearestTargetInfo();
         const headingDeg = ((m.lab.rig.headingRad * 180) / Math.PI + 360) % 360;
+        let nearestFeat: SurfaceFeature | null = null;
+        let bestFeatDist = 14;
+        for (const f of m.lab.surfaceFeatures) {
+          const d = Math.hypot(f.position[0] - m.shipPos[0], f.position[1] - m.shipPos[1]);
+          if (d < bestFeatDist) {
+            bestFeatDist = d;
+            nearestFeat = f;
+          }
+        }
+        const spec = m.getCartPreviewSpectrum();
         return {
           id: `CAM-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
           timestamp_t: m.t,
@@ -1908,14 +2303,28 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
           z: Number(m.shipPos[2].toFixed(2)),
           headingDeg: Number(headingDeg.toFixed(0)),
           sensorMode: m.lab.sensorMode,
-          caption: caption || `Cerca de ${targetInfo.name} (${targetInfo.distanceM.toFixed(1)} m)`,
+          caption: caption || (useDroneCam
+            ? `Vista aérea ${m.lab.scoutDrone.vehicleLabel} · Pendiente ${m.lab.scoutDrone.aheadSlopeDeg}°`
+            : `Cerca de ${targetInfo.name} (${targetInfo.distanceM.toFixed(1)} m)`),
+          meta: {
+            ambientTempC: m.lab.solarThermal.ambientTempC,
+            weather: m.lab.weather.condition,
+            nearestFeatureName: nearestFeat?.name ?? m.lab.lastDiscovery?.name ?? null,
+            nearestFeatureComposition: nearestFeat?.elementComposition ?? m.lab.lastDiscovery?.elementComposition ?? null,
+            nearestFeatureNote: nearestFeat?.scientificNote ?? m.lab.lastDiscovery?.scientificNote ?? null,
+            dominantMineral: spec.dominantMineral,
+            peaks: spec.peaks.map((p) => ({ ...p })),
+          },
         };
       });
     }
   }, [onCapturePhotoRef, onExportViewportRef]);
 
-  // Update atmosphere, terrain, landmarks, obstacles, SLAM cloud, trajectories, and drones
+  // Update atmosphere, terrain, landmarks, surface features, obstacles, SLAM cloud, trajectories, and drones
   const collectedCount = mission.lab.obstacles.filter((o) => o.collected).length;
+  const featuresSignature = mission.lab.surfaceFeatures
+    .map((f) => (f.scanned ? 1 : 0) + (f.sampled ? 2 : 0))
+    .join('');
   useEffect(() => {
     const ctx = sceneCtxRef.current;
     if (!ctx) return;
@@ -1980,6 +2389,13 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
       const label = makeLabelSprite(lm.name, `${lm.position[0].toFixed(0)}, ${lm.position[1].toFixed(0)}m`, accent);
       label.position.set(lm.position[0], lm.position[1], lm.position[2] + 6.6);
       dynamicGroup.add(label);
+    }
+
+    // 2b. Planet-Specific Geological & Scientific Surface Features
+    if (layers.showObstacles) {
+      for (const feat of mission.lab.surfaceFeatures) {
+        dynamicGroup.add(buildSurfaceFeatureMesh(feat));
+      }
     }
 
     // 3. Uncollected Regolith Obstacles & Mineral Veins (InstancedMesh)
@@ -2136,6 +2552,7 @@ export const WallyScene3D: React.FC<WallyScene3DProps> = ({
     mission.lab.rfVersion,
     mission.lab.weather.condition,
     collectedCount,
+    featuresSignature,
     shipOverridePos,
     layers.showSlam,
     layers.showObstacles,

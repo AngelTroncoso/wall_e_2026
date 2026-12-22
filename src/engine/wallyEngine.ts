@@ -686,6 +686,33 @@ export interface WorldLandmark {
   kind: 'lander' | 'crater' | 'mineral_vein' | 'ice_deposit';
 }
 
+export type SurfaceFeatureKind =
+  | 'hematite_spheres'
+  | 'lava_tube'
+  | 'delta_clay'
+  | 'meteorite'
+  | 'ice_crystal'
+  | 'geyser'
+  | 'methane_lake'
+  | 'sulfur_fumarole'
+  | 'scarp_ridge'
+  | 'stromatolite';
+
+export interface SurfaceFeature {
+  id: string;
+  name: string;
+  kind: SurfaceFeatureKind;
+  elementComposition: string;
+  scientificNote: string;
+  position: Vec3;
+  radius: number;
+  color: string;
+  accentColor: string;
+  hasPlume: boolean;
+  scanned: boolean;
+  sampled: boolean;
+}
+
 export interface SlamPoint {
   x: number;
   y: number;
@@ -706,6 +733,16 @@ export interface RobotRigState {
   wheelSpinRad: number;
 }
 
+export interface CapturedPhotoMeta {
+  ambientTempC: number;
+  weather: string;
+  nearestFeatureName: string | null;
+  nearestFeatureComposition: string | null;
+  nearestFeatureNote: string | null;
+  dominantMineral: string;
+  peaks: SpectrometerPeak[];
+}
+
 export interface CapturedPhoto {
   id: string;
   timestamp_t: number;
@@ -717,6 +754,7 @@ export interface CapturedPhoto {
   headingDeg: number;
   sensorMode: SensorMode;
   caption: string;
+  meta?: CapturedPhotoMeta;
 }
 
 export interface HILTelemetryFrame {
@@ -989,6 +1027,53 @@ export interface ChallengeEvaluation {
   criteria: RubricCriterion[];
 }
 
+export interface DroppedBeacon {
+  id: string;
+  x: number;
+  y: number;
+  z: number;
+}
+
+export interface LavaTubeState {
+  inside: boolean;
+  activeTubeId: string | null;
+  activeTubeName: string | null;
+  nearbyTubeId: string | null;
+  nearbyTubeName: string | null;
+  radiationShieldPct: number;
+  droppedBeacons: DroppedBeacon[];
+}
+
+export type ScoutDroneMode = 'DOCKED' | 'HOVER_FOLLOW' | 'RECON_AHEAD' | 'RECON_CRATER' | 'RETURNING';
+
+export interface ScoutDroneState {
+  deployed: boolean;
+  mode: ScoutDroneMode;
+  isAirborne: boolean;
+  vehicleLabel: string;
+  x: number;
+  y: number;
+  z: number;
+  headingRad: number;
+  rotorSpinRad: number;
+  targetX: number;
+  targetY: number;
+  batteryPct: number;
+  aheadSlopeDeg: number;
+  aheadSummary: string;
+}
+
+export interface LaunchWindowState {
+  active: boolean;
+  remainingS: number;
+  totalS: number;
+  targetSamples: number;
+  launched: boolean;
+  launchProgress: number;
+  outcome: 'NONE' | 'SUCCESS' | 'FAILED_WINDOW' | 'FAILED_UNSEALED';
+  summary: string;
+}
+
 export interface LabExperimentState {
   missionProfile: MissionProfileId;
   sensorMode: SensorMode;
@@ -1000,6 +1085,9 @@ export interface LabExperimentState {
   commsLOS: CommsLOSState;
   faults: FaultInjectionState;
   habitat: HabitatState;
+  lavaTube: LavaTubeState;
+  scoutDrone: ScoutDroneState;
+  launchWindow: LaunchWindowState;
   cartRocks: CartRockSpecimen[];
   cart: CargoCartState;
   stability: StabilityMetrics;
@@ -1020,6 +1108,8 @@ export interface LabExperimentState {
   latencyOverrideS: number | null;
   obstacles: RockObstacle[];
   landmarks: WorldLandmark[];
+  surfaceFeatures: SurfaceFeature[];
+  lastDiscovery: SurfaceFeature | null;
   slamPoints: SlamPoint[];
   visitedCells: Set<string>;
   coveragePct: number;
@@ -1094,6 +1184,353 @@ export function generateAnalogObstacles(planet: Planet, seed: number, count = 88
     });
   }
   return obstacles;
+}
+
+interface FeatureBlueprint {
+  name: string;
+  kind: SurfaceFeatureKind;
+  elementComposition: string;
+  scientificNote: string;
+  radius: number;
+  color: string;
+  accentColor: string;
+  hasPlume: boolean;
+}
+
+const PLANET_FEATURE_BLUEPRINTS: Record<string, FeatureBlueprint[]> = {
+  marte: [
+    {
+      name: 'Esférulas de Hematita ("Arándanos")',
+      kind: 'hematite_spheres',
+      elementComposition: 'Fe₂O₃ · Óxido férrico cristalino',
+      scientificNote: 'Concreciones formadas en agua subterránea antigua (análogo Opportunity).',
+      radius: 1.5,
+      color: '#475569',
+      accentColor: '#38bdf8',
+      hasPlume: false,
+    },
+    {
+      name: 'Tubo de Lava Basáltico',
+      kind: 'lava_tube',
+      elementComposition: 'Basalto olivínico · Refugio térmico',
+      scientificNote: 'Caverna volcánica natural con escudo frente a radiación y posible hielo interno.',
+      radius: 2.6,
+      color: '#57362b',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+    {
+      name: 'Estratos de Delta Antiguo',
+      kind: 'delta_clay',
+      elementComposition: 'Filosilicatos · Arcillas Mg/Fe + H₂O',
+      scientificNote: 'Sedimentos lacustres capaces de preservar biofirmas microbianas antiguas.',
+      radius: 2.1,
+      color: '#a16207',
+      accentColor: '#fbbf24',
+      hasPlume: false,
+    },
+    {
+      name: 'Meteorito Metálico Fe-Ni',
+      kind: 'meteorite',
+      elementComposition: 'Fe 91% · Ni 7.5% · Trazas Ir',
+      scientificNote: 'Fragmento siderito preservado en la tenue atmósfera marciana.',
+      radius: 1.35,
+      color: '#64748b',
+      accentColor: '#22d3ee',
+      hasPlume: false,
+    },
+    {
+      name: 'Ventilación de Hielo Seco CO₂',
+      kind: 'geyser',
+      elementComposition: 'CO₂ sólido + Polvo silicatado',
+      scientificNote: 'Sublimación estacional que expulsa chorros fríos al calentarse el subsuelo.',
+      radius: 1.6,
+      color: '#9a3412',
+      accentColor: '#bae6fd',
+      hasPlume: true,
+    },
+  ],
+  luna: [
+    {
+      name: 'Cristales de Hielo Polar',
+      kind: 'ice_crystal',
+      elementComposition: 'H₂O cristalino · Volátiles OH⁻',
+      scientificNote: 'Reservorio clave en sombra permanente para producir agua y propelente H₂/O₂.',
+      radius: 1.7,
+      color: '#7dd3fc',
+      accentColor: '#38bdf8',
+      hasPlume: false,
+    },
+    {
+      name: 'Veta de Ilmenita y Helio-3',
+      kind: 'scarp_ridge',
+      elementComposition: 'FeTiO₃ · ³He implantado solar',
+      scientificNote: 'Regolito basáltico rico en titanio e isótopos de fusión implantados por viento solar.',
+      radius: 2.0,
+      color: '#334155',
+      accentColor: '#a78bfa',
+      hasPlume: false,
+    },
+    {
+      name: 'Vidrio de Impacto Lunar',
+      kind: 'hematite_spheres',
+      elementComposition: 'Silicatos fundidos · Mg-Fe vítreo',
+      scientificNote: 'Esférulas vítreas creadas por impactos micrometeoríticos a hipervelocidad.',
+      radius: 1.4,
+      color: '#1e293b',
+      accentColor: '#34d399',
+      hasPlume: false,
+    },
+    {
+      name: 'Entrada de Tubo de Lava Lunar',
+      kind: 'lava_tube',
+      elementComposition: 'Anortosita + Basalto mare',
+      scientificNote: 'Túnel subterráneo estable a -20°C ideal para bases lunares protegidas.',
+      radius: 2.7,
+      color: '#475569',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+  ],
+  europa: [
+    {
+      name: 'Géiser Criovolcánico',
+      kind: 'geyser',
+      elementComposition: 'H₂O vapor + Sales NaCl/MgSO₄',
+      scientificNote: 'Pluma activa proveniente del océano subsuperficial bajo la corteza helada.',
+      radius: 1.9,
+      color: '#cbd5e1',
+      accentColor: '#38bdf8',
+      hasPlume: true,
+    },
+    {
+      name: 'Aguja de Hielo Azul',
+      kind: 'ice_crystal',
+      elementComposition: 'H₂O puro · Peróxido H₂O₂',
+      scientificNote: 'Formación fracturada por mareas gravitacionales de Júpiter.',
+      radius: 1.8,
+      color: '#93c5fd',
+      accentColor: '#06b6d4',
+      hasPlume: false,
+    },
+    {
+      name: 'Cresta de Sales Sulfatadas',
+      kind: 'delta_clay',
+      elementComposition: 'MgSO₄ · H₂SO₄ hidratado',
+      scientificNote: 'Salmuera rojiza irradiada que aflora desde fracturas tectónicas de hielo.',
+      radius: 2.0,
+      color: '#9f1239',
+      accentColor: '#fb7185',
+      hasPlume: false,
+    },
+    {
+      name: 'Caverna Subglacial de Europa',
+      kind: 'lava_tube',
+      elementComposition: 'Hielo cortical · Escudo antijoviano',
+      scientificNote: 'Grieta cubierta que bloquea 100% la radiación letal de Júpiter.',
+      radius: 2.6,
+      color: '#475569',
+      accentColor: '#38bdf8',
+      hasPlume: false,
+    },
+  ],
+  titan: [
+    {
+      name: 'Charco de Metano Líquido',
+      kind: 'methane_lake',
+      elementComposition: 'CH₄ / C₂H₆ líquido (-179 °C)',
+      scientificNote: 'Hidrocarburos líquidos estables en superficie bajo presión densa de nitrógeno.',
+      radius: 2.8,
+      color: '#0f172a',
+      accentColor: '#38bdf8',
+      hasPlume: false,
+    },
+    {
+      name: 'Duna de Tolinas Orgánicas',
+      kind: 'delta_clay',
+      elementComposition: 'Polímeros C-H-N complejos',
+      scientificNote: 'Aerosoles orgánicos formados en la alta atmósfera por radiación UV.',
+      radius: 2.1,
+      color: '#b45309',
+      accentColor: '#fbbf24',
+      hasPlume: false,
+    },
+    {
+      name: 'Criovolcán de Amoníaco',
+      kind: 'geyser',
+      elementComposition: 'NH₃ + H₂O criogénico',
+      scientificNote: 'Emisión fría de agua-amoníaco desde el manto interno de Titán.',
+      radius: 1.8,
+      color: '#78350f',
+      accentColor: '#7dd3fc',
+      hasPlume: true,
+    },
+    {
+      name: 'Gruta Criogénica Kárstica',
+      kind: 'lava_tube',
+      elementComposition: 'Hielo de agua compacto · Refugio',
+      scientificNote: 'Caverna formada por disolución de hidrocarburos, aislada de lluvia de metano.',
+      radius: 2.6,
+      color: '#7c2d12',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+  ],
+  venus: [
+    {
+      name: 'Fumarola de Azufre y Pirita',
+      kind: 'sulfur_fumarole',
+      elementComposition: 'SO₂ · FeS₂ · H₂SO₄ vapor',
+      scientificNote: 'Emisión volcánica activa a 464 °C con depósitos amarillos de azufre.',
+      radius: 1.8,
+      color: '#ca8a04',
+      accentColor: '#facc15',
+      hasPlume: true,
+    },
+    {
+      name: 'Tubo Volcánico "Pancake"',
+      kind: 'lava_tube',
+      elementComposition: 'Lava viscosa silicatada',
+      scientificNote: 'Conducto volcánico achatado por la inmensa presión atmosférica venusiana (92 bar).',
+      radius: 2.6,
+      color: '#7c2d12',
+      accentColor: '#fb923c',
+      hasPlume: false,
+    },
+    {
+      name: 'Tesera Tectónica Plegada',
+      kind: 'scarp_ridge',
+      elementComposition: 'Basalto metamórfico + Piroxeno',
+      scientificNote: 'Terreno continental antiguo altamente fracturado por compresión térmica.',
+      radius: 2.1,
+      color: '#78350f',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+  ],
+  mercurio: [
+    {
+      name: 'Escarpa Tectónica Lobulada',
+      kind: 'scarp_ridge',
+      elementComposition: 'Silicatos Mg + Núcleo Fe-Ni',
+      scientificNote: 'Acantilado formado al contraerse el gigantesco núcleo metálico de Mercurio.',
+      radius: 2.2,
+      color: '#57534e',
+      accentColor: '#cbd5e1',
+      hasPlume: false,
+    },
+    {
+      name: 'Depósito de Grafito Primordial',
+      kind: 'meteorite',
+      elementComposition: 'Carbono grafítico + Sulfuro CaS',
+      scientificNote: 'Restos oscuros de la corteza de flotación original del planeta.',
+      radius: 1.6,
+      color: '#1e293b',
+      accentColor: '#94a3b8',
+      hasPlume: false,
+    },
+    {
+      name: 'Hielo en Sombra Perpetua',
+      kind: 'ice_crystal',
+      elementComposition: 'H₂O + Compuestos orgánicos oscuros',
+      scientificNote: 'Hielo preservado dentro de cráter polar pese a los 167 °C medios diurnos.',
+      radius: 1.7,
+      color: '#67e8f9',
+      accentColor: '#06b6d4',
+      hasPlume: false,
+    },
+    {
+      name: 'Tubo de Lava Mercuriano',
+      kind: 'lava_tube',
+      elementComposition: 'Basalto bajo en Fe · Refugio solar',
+      scientificNote: 'Túnel subterráneo protegido frente a la radiación solar extrema diurna.',
+      radius: 2.6,
+      color: '#44403c',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+  ],
+  tierra: [
+    {
+      name: 'Estromatolito Fósil',
+      kind: 'stromatolite',
+      elementComposition: 'CaCO₃ biogénico · Biofirma',
+      scientificNote: 'Estructura laminada creada por cianobacterias: patrón clave en astrobiología.',
+      radius: 1.8,
+      color: '#3f6212',
+      accentColor: '#4ade80',
+      hasPlume: false,
+    },
+    {
+      name: 'Fuente Hidrotermal Travertino',
+      kind: 'sulfur_fumarole',
+      elementComposition: 'H₂O caliente + Carbonatos + SiO₂',
+      scientificNote: 'Ecosistema quimiosintético análogo a posibles hábitats en Europa y Marte antiguo.',
+      radius: 2.0,
+      color: '#0e7490',
+      accentColor: '#22d3ee',
+      hasPlume: true,
+    },
+    {
+      name: 'Meteorito Condrítico',
+      kind: 'meteorite',
+      elementComposition: 'Olivino · Piroxeno · Fe-Ni',
+      scientificNote: 'Cápsula del tiempo del Sistema Solar primitivo (4.500 millones de años).',
+      radius: 1.4,
+      color: '#475569',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+    {
+      name: 'Tubo Volcánico Analógico',
+      kind: 'lava_tube',
+      elementComposition: 'Basalto vesicular · Sitio de prueba',
+      scientificNote: 'Caverna terrestre usada para calibrar protocolos de exploración subterránea.',
+      radius: 2.6,
+      color: '#334155',
+      accentColor: '#f59e0b',
+      hasPlume: false,
+    },
+  ],
+};
+
+export function generatePlanetFeatures(planet: Planet, seed: number): SurfaceFeature[] {
+  const rng = new SeededRNG(seed + 7919);
+  const pool = PLANET_FEATURE_BLUEPRINTS[planet.name] ?? PLANET_FEATURE_BLUEPRINTS.marte;
+  const total = 10;
+  const features: SurfaceFeature[] = [];
+
+  for (let i = 0; i < total; i++) {
+    const bp = pool[i % pool.length];
+    let x = 0;
+    let y = 0;
+    // Place first 2 discoveries within easy reach (~14-24m) and spread the rest across the arena
+    for (let attempt = 0; attempt < 16; attempt++) {
+      const angle = (i * 2.39996 + rng.next() * 0.7) % (Math.PI * 2);
+      const dist = i < 2 ? 14.5 + rng.next() * 9.5 : 22 + rng.next() * 38;
+      x = Number((dist * Math.cos(angle)).toFixed(1));
+      y = Number((dist * Math.sin(angle)).toFixed(1));
+      const inPadZone = Math.abs(x) < 7.8 && y > -14.2 && y < 7.4;
+      const tooCloseOther = features.some((f) => Math.hypot(f.position[0] - x, f.position[1] - y) < 9.5);
+      if (!inPadZone && !tooCloseOther) break;
+    }
+    const z = terrainHeightAt(x, y, planet);
+    features.push({
+      id: `FEAT-${String(i + 1).padStart(2, '0')}`,
+      name: bp.name,
+      kind: bp.kind,
+      elementComposition: bp.elementComposition,
+      scientificNote: bp.scientificNote,
+      position: [x, y, z],
+      radius: bp.radius,
+      color: bp.color,
+      accentColor: bp.accentColor,
+      hasPlume: bp.hasPlume,
+      scanned: false,
+      sampled: false,
+    });
+  }
+  return features;
 }
 
 // ---------------------------------------------------------------------------
@@ -1178,7 +1615,8 @@ export class Mission {
     transferDays: number,
     commDelayS: number,
     obstacles: RockObstacle[],
-    landmarks: WorldLandmark[]
+    landmarks: WorldLandmark[],
+    surfaceFeatures: SurfaceFeature[]
   ) {
     this.config = config;
     this.srm = srm;
@@ -1258,6 +1696,47 @@ export class Mission {
         autoAction: 'IDLE',
         shelterStatusLabel: 'En superficie (Expuesto)',
       },
+      lavaTube: {
+        inside: false,
+        activeTubeId: null,
+        activeTubeName: null,
+        nearbyTubeId: null,
+        nearbyTubeName: null,
+        radiationShieldPct: 0,
+        droppedBeacons: [],
+      },
+      scoutDrone: {
+        deployed: false,
+        mode: 'DOCKED',
+        isAirborne: false,
+        vehicleLabel:
+          config.destination === 'marte' ||
+          config.destination === 'titan' ||
+          config.destination === 'venus' ||
+          config.destination === 'tierra'
+            ? 'Helicóptero Coaxial Ingenuity'
+            : 'Sonda Saltadora RCS',
+        x: 0,
+        y: -3.5,
+        z: 1.8,
+        headingRad: 0,
+        rotorSpinRad: 0,
+        targetX: 0,
+        targetY: -12,
+        batteryPct: 100,
+        aheadSlopeDeg: 0,
+        aheadSummary: 'Acoplado en plataforma dorsal de WALLY.',
+      },
+      launchWindow: {
+        active: false,
+        remainingS: 150,
+        totalS: 150,
+        targetSamples: 3,
+        launched: false,
+        launchProgress: 0,
+        outcome: 'NONE',
+        summary: 'Listo para iniciar ventana orbital de retorno contrarreloj.',
+      },
       cartRocks: [],
       cart: {
         x: 0,
@@ -1319,6 +1798,8 @@ export class Mission {
       latencyOverrideS: null,
       obstacles,
       landmarks,
+      surfaceFeatures,
+      lastDiscovery: null,
       slamPoints: [],
       visitedCells: new Set<string>(),
       coveragePct: 0,
@@ -1359,6 +1840,7 @@ export class Mission {
     const { delta_v, time_days } = hohmannTransfer(origin.orbit_au, destination.orbit_au);
     const obstacles = generateAnalogObstacles(destination, config.seed);
     const landmarks = generateWorldLandmarks(destination);
+    const surfaceFeatures = generatePlanetFeatures(destination, config.seed);
     const mission = new Mission(
       { ...config },
       srm,
@@ -1368,7 +1850,8 @@ export class Mission {
       time_days,
       commDelaySeconds(origin, destination),
       obstacles,
-      landmarks
+      landmarks,
+      surfaceFeatures
     );
     mission.updateShipPosition();
     mission.updateLabSensors(null);
@@ -1603,8 +2086,10 @@ export class Mission {
 
     const inten = w.intensity;
     this.syncHabitatStatus();
+    this.syncLavaTubeProximity();
     const sheltered = this.lab.habitat.isSheltered;
-    const shieldFactor = this.lab.habitat.airlockSealed ? 0.0 : sheltered ? 0.08 : 1.0;
+    const inTube = this.lab.lavaTube.inside;
+    const shieldFactor = this.lab.habitat.airlockSealed || inTube ? 0.0 : sheltered ? 0.08 : 1.0;
 
     if (sheltered) {
       // Inside pressurized lander hangar: active umbilical charging & thermal regulation
@@ -1654,7 +2139,7 @@ export class Mission {
       changed = true;
     }
 
-    // Solar / Crater Shadow / Thermal & Power Balance + Terramechanics + LOS Comms
+    // Solar / Crater Shadow / Lava Tube Thermal & Power Balance + Terramechanics + LOS Comms
     const st = this.lab.solarThermal;
     if (st.autoDayNight) {
       st.solarTimeHours = (st.solarTimeHours + dt * 0.65) % 24;
@@ -1665,6 +2150,7 @@ export class Mission {
     st.sunAzimuthDeg = Number(angles.sunAzimuthDeg.toFixed(1));
     st.inShadow =
       sheltered ||
+      inTube ||
       isPointInTerrainShadow(
         this.shipPos[0],
         this.shipPos[1],
@@ -1675,7 +2161,11 @@ export class Mission {
 
     const diurnalSwing = Math.sin(((st.solarTimeHours - 6) / 24) * Math.PI * 2) * 28;
     const stormCool = w.condition === 'RAIN' ? -12 * inten : w.condition === 'SANDSTORM' ? -6 * inten : 0;
-    st.ambientTempC = Number((dest.temperature_c + diurnalSwing + stormCool).toFixed(1));
+    st.ambientTempC = inTube
+      ? dest.name === 'venus'
+        ? 42.0
+        : -22.0
+      : Number((dest.temperature_c + diurnalSwing + stormCool).toFixed(1));
 
     const sunSin = Math.max(0, Math.sin((st.sunElevationDeg * Math.PI) / 180));
     const auSq = Math.max(0.15, dest.orbit_au * dest.orbit_au);
@@ -1761,6 +2251,12 @@ export class Mission {
           : w.condition !== 'CLEAR'
           ? 'Permanecer resguardado o cerrar rampa hasta que mejore el clima exterior.'
           : 'Listo para bajar por la rampa y continuar exploración.';
+    } else if (inTube) {
+      comp.dangerLevel = minHealth < 40 ? 'PRECAUCIÓN' : 'SEGURO';
+      comp.dangerSummary = `Dentro de ${this.lab.lavaTube.activeTubeName ?? 'Tubo de Lava'}: 100% escudo contra radiación y tormentas.`;
+      comp.recommendedAction = this.lab.commsLOS.signalStrengthPct < 10
+        ? 'Suelta una Baliza RF [B] en la boca del túnel para restablecer enlace con la Base.'
+        : 'Encender faro frontal y explorar biofirmas subterráneas.';
     } else if (minHealth < 35 || comp.internalTempC > 75 || (w.condition === 'RADIATION' && inten >= 0.85)) {
       comp.dangerLevel = 'CRÍTICO';
       comp.dangerSummary =
@@ -1888,21 +2384,64 @@ export class Mission {
       tippingRisk,
     };
 
-    // Line-of-Sight (LOS) Terrain Occlusion & Drone Relay Comms
+    // Line-of-Sight (LOS) Terrain Occlusion, Lava Tube Occlusion, Breadcrumb Beacons & Drone Relay Comms
     const baseZ = terrainHeightAt(0, 0, dest) + 4.7;
     const roverAnt: Vec3 = [sx, sy, sz + 4.5];
     const baseAnt: Vec3 = [0, 0, baseZ];
-    const directLOS = !this.lab.commsBlackout && hasTerrainLineOfSight(roverAnt, baseAnt, dest);
+    const inTube = this.lab.lavaTube.inside;
+    const directLOS = !this.lab.commsBlackout && !inTube && hasTerrainLineOfSight(roverAnt, baseAnt, dest);
 
     let relayedId: string | null = null;
-    if (!directLOS) {
-      for (const u of this.sraim.units) {
-        if (u.role !== 'RELAY_DRONE') continue;
-        const uz = terrainHeightAt(u.position[0], u.position[1], dest) + 2.4;
-        const droneAnt: Vec3 = [u.position[0], u.position[1], uz];
-        if (hasTerrainLineOfSight(roverAnt, droneAnt, dest) && hasTerrainLineOfSight(droneAnt, baseAnt, dest)) {
-          relayedId = u.unit_id;
+    if (!directLOS && !this.lab.commsBlackout) {
+      // Multi-hop relay candidates: dropped RF breadcrumbs + SRAIM RELAY_DRONEs
+      interface RelayNode {
+        id: string;
+        pos: Vec3;
+        rangeM: number;
+      }
+      const nodes: RelayNode[] = [
+        ...this.lab.lavaTube.droppedBeacons.map((b) => ({
+          id: b.id,
+          pos: [b.x, b.y, b.z + 1.4] as Vec3,
+          rangeM: 28,
+        })),
+        ...this.sraim.units
+          .filter((u) => u.role === 'RELAY_DRONE')
+          .map((u) => ({
+            id: u.unit_id,
+            pos: [u.position[0], u.position[1], terrainHeightAt(u.position[0], u.position[1], dest) + 2.4] as Vec3,
+            rangeM: 55,
+          })),
+      ];
+
+      // BFS from nodes reachable by rover to any node with clear LOS to base
+      const queue: Array<{ idx: number; firstId: string }> = [];
+      const visited = new Set<number>();
+      for (let i = 0; i < nodes.length; i++) {
+        const dRover = Math.hypot(nodes[i].pos[0] - roverAnt[0], nodes[i].pos[1] - roverAnt[1]);
+        const canReachNode = inTube
+          ? dRover <= 14.5
+          : dRover <= nodes[i].rangeM && hasTerrainLineOfSight(roverAnt, nodes[i].pos, dest);
+        if (canReachNode) {
+          queue.push({ idx: i, firstId: nodes[i].id });
+          visited.add(i);
+        }
+      }
+
+      while (queue.length > 0 && !relayedId) {
+        const cur = queue.shift()!;
+        const node = nodes[cur.idx];
+        if (hasTerrainLineOfSight(node.pos, baseAnt, dest)) {
+          relayedId = cur.firstId;
           break;
+        }
+        for (let j = 0; j < nodes.length; j++) {
+          if (visited.has(j)) continue;
+          const dHop = Math.hypot(nodes[j].pos[0] - node.pos[0], nodes[j].pos[1] - node.pos[1]);
+          if (dHop <= 26 && hasTerrainLineOfSight(node.pos, nodes[j].pos, dest)) {
+            visited.add(j);
+            queue.push({ idx: j, firstId: cur.firstId });
+          }
         }
       }
     }
@@ -1919,7 +2458,7 @@ export class Mission {
     const rawSig = directLOS
       ? 100 - distToBase * 0.35 - atmoLoss
       : relayedId
-      ? 78 - distToBase * 0.22 - atmoLoss * 0.7
+      ? 80 - distToBase * 0.2 - atmoLoss * 0.65
       : 0;
     const signalStrengthPct = Math.round(clip(rawSig, 0, 100));
 
@@ -2593,13 +3132,372 @@ export class Mission {
     if (moved) {
       const distMoved = Math.abs(forwardInput) > 0.01 ? forwardInput * speed * dt : 0;
       this.syncCargoCart(distMoved);
+      this.syncLavaTubeProximity();
+      this.scanNearbyFeatures();
       this.updateTerramechanicsAndComms(dt);
       this.updateLabSensors(null, true);
     }
     return moved;
   }
 
-  grabNearbySample(): { success: boolean; message: string } {
+  private droneSlamAccum = 0;
+
+  syncLavaTubeProximity(): void {
+    const [sx, sy] = this.shipPos;
+    const tubes = this.lab.surfaceFeatures.filter((f) => f.kind === 'lava_tube');
+    let nearest: SurfaceFeature | null = null;
+    let nearestDist = Infinity;
+    for (const tube of tubes) {
+      const d = Math.hypot(tube.position[0] - sx, tube.position[1] - sy);
+      if (d < nearestDist) {
+        nearest = tube;
+        nearestDist = d;
+      }
+    }
+
+    if (nearest && nearestDist <= nearest.radius + 3.8) {
+      this.lab.lavaTube.nearbyTubeId = nearest.id;
+      this.lab.lavaTube.nearbyTubeName = nearest.name;
+    } else {
+      this.lab.lavaTube.nearbyTubeId = null;
+      this.lab.lavaTube.nearbyTubeName = null;
+    }
+
+    // Auto-enter when rolling right into the lava tube arch; auto-exit if driving far away (> radius + 9m)
+    if (!this.lab.lavaTube.inside && nearest && nearestDist <= nearest.radius * 0.78 && !this.lab.habitat.isSheltered) {
+      this.lab.lavaTube.inside = true;
+      this.lab.lavaTube.activeTubeId = nearest.id;
+      this.lab.lavaTube.activeTubeName = nearest.name;
+      this.lab.lavaTube.radiationShieldPct = 100;
+      nearest.scanned = true;
+      this.lab.lastDiscovery = nearest;
+      this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE WALLY ingresó a ${nearest.name}: 100% escudo radiológico.`);
+    } else if (this.lab.lavaTube.inside) {
+      const activeTube = tubes.find((t) => t.id === this.lab.lavaTube.activeTubeId) ?? nearest;
+      const distActive = activeTube ? Math.hypot(activeTube.position[0] - sx, activeTube.position[1] - sy) : 999;
+      if (!activeTube || distActive > activeTube.radius + 9.0 || this.lab.habitat.isSheltered) {
+        this.lab.lavaTube.inside = false;
+        this.lab.lavaTube.activeTubeId = null;
+        this.lab.lavaTube.activeTubeName = null;
+        this.lab.lavaTube.radiationShieldPct = 0;
+      } else {
+        this.lab.lavaTube.radiationShieldPct = 100;
+      }
+    }
+  }
+
+  toggleLavaTubeShelter(): { success: boolean; inside: boolean; message: string } {
+    const lt = this.lab.lavaTube;
+    if (lt.inside) {
+      lt.inside = false;
+      lt.activeTubeId = null;
+      lt.activeTubeName = null;
+      lt.radiationShieldPct = 0;
+      this.updateTerramechanicsAndComms(0.05);
+      const msg = 'WALLY salió del tubo de lava hacia la superficie exterior.';
+      this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE ${msg}`);
+      return { success: true, inside: false, message: msg };
+    }
+    const target = this.lab.surfaceFeatures.find((f) => f.id === lt.nearbyTubeId);
+    if (!target) {
+      return {
+        success: false,
+        inside: false,
+        message: 'Acércate a un arco de Tubo de Lava / Caverna para ingresar al refugio subterráneo.',
+      };
+    }
+    this.shipPos = [target.position[0], target.position[1], target.position[2] + 0.03];
+    lt.inside = true;
+    lt.activeTubeId = target.id;
+    lt.activeTubeName = target.name;
+    lt.radiationShieldPct = 100;
+    target.scanned = true;
+    this.lab.lastDiscovery = target;
+    this.updateTerramechanicsAndComms(0.05);
+    const msg = `Refugio subterráneo activo en ${target.name} (Radiación 0%, faro frontal recomendado).`;
+    this.log.push(`t=${String(this.t).padStart(3, '0')} LAVA_TUBE ${msg}`);
+    return { success: true, inside: true, message: msg };
+  }
+
+  dropMeshBeacon(): { success: boolean; message: string } {
+    if (this.lab.habitat.isSheltered) {
+      return { success: false, message: 'Sal de la Nave Nodriza para desplegar una baliza RF en el terreno.' };
+    }
+    if (this.sraim.energy < 3) {
+      return { success: false, message: 'Energía insuficiente (< 3 u) para desplegar Baliza RF.' };
+    }
+    if (this.lab.lavaTube.droppedBeacons.length >= 16) {
+      this.lab.lavaTube.droppedBeacons.shift();
+    }
+    const id = `BCN-${String(this.lab.lavaTube.droppedBeacons.length + 1).padStart(2, '0')}`;
+    this.lab.lavaTube.droppedBeacons.push({
+      id,
+      x: Number(this.shipPos[0].toFixed(2)),
+      y: Number(this.shipPos[1].toFixed(2)),
+      z: Number(this.shipPos[2].toFixed(2)),
+    });
+    this.sraim.energy = clip(this.sraim.energy - 3, 0, this.lab.powerSizing.batteryCapacityU);
+    this.lab.rfVersion += 1;
+    this.updateTerramechanicsAndComms(0.05);
+    const msg = `Baliza RF ${id} anclada en (${this.shipPos[0].toFixed(1)}, ${this.shipPos[1].toFixed(1)}) · Enlace ${this.lab.commsLOS.signalStrengthPct}%.`;
+    this.log.push(`t=${String(this.t).padStart(3, '0')} BEACON ${msg}`);
+    return { success: true, message: msg };
+  }
+
+  toggleScoutDrone(): { deployed: boolean; message: string } {
+    const sd = this.lab.scoutDrone;
+    if (!sd.deployed) {
+      sd.deployed = true;
+      sd.mode = 'HOVER_FOLLOW';
+      sd.isAirborne = true;
+      sd.x = this.shipPos[0] + 1.8;
+      sd.y = this.shipPos[1] - 1.8;
+      sd.z = this.shipPos[2] + 3.6;
+      sd.headingRad = this.lab.rig.headingRad;
+      sd.targetX = this.shipPos[0] + 2.6;
+      sd.targetY = this.shipPos[1] - 2.6;
+      sd.batteryPct = Math.max(sd.batteryPct, 65);
+      sd.aheadSummary = `${sd.vehicleLabel} en vuelo de escolta sobre WALLY.`;
+      this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_DRONE ${sd.vehicleLabel} desplegado.`);
+      return { deployed: true, message: `${sd.vehicleLabel} despegó para exploración aérea.` };
+    }
+    sd.deployed = false;
+    sd.mode = 'DOCKED';
+    sd.isAirborne = false;
+    sd.aheadSummary = 'Acoplado y recargando en plataforma dorsal de WALLY.';
+    this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_DRONE ${sd.vehicleLabel} recogido en WALLY.`);
+    return { deployed: false, message: `${sd.vehicleLabel} acoplado en WALLY.` };
+  }
+
+  commandScoutRecon(target: 'AHEAD' | 'NEAREST_CRATER'): string {
+    const sd = this.lab.scoutDrone;
+    if (!sd.deployed) {
+      this.toggleScoutDrone();
+    }
+    if (target === 'AHEAD') {
+      const fwdX = Math.sin(this.lab.rig.headingRad);
+      const fwdY = -Math.cos(this.lab.rig.headingRad);
+      sd.targetX = clip(this.shipPos[0] + fwdX * 16, -WORLD_HALF + 4, WORLD_HALF - 4);
+      sd.targetY = clip(this.shipPos[1] + fwdY * 16, -WORLD_HALF + 4, WORLD_HALF - 4);
+      sd.mode = 'RECON_AHEAD';
+      sd.aheadSummary = `Explorando ruta 16 m adelante (${sd.targetX.toFixed(0)}, ${sd.targetY.toFixed(0)})...`;
+    } else {
+      let bestC = WORLD_CRATERS[0];
+      let bestD = Infinity;
+      for (const c of WORLD_CRATERS) {
+        const d = Math.hypot(c.cx - this.shipPos[0], c.cy - this.shipPos[1]);
+        if (d < bestD) {
+          bestD = d;
+          bestC = c;
+        }
+      }
+      sd.targetX = bestC.cx;
+      sd.targetY = bestC.cy;
+      sd.mode = 'RECON_CRATER';
+      sd.aheadSummary = `Volando hacia cráter a ${bestD.toFixed(0)} m para inspección orbital baja...`;
+    }
+    this.log.push(`t=${String(this.t).padStart(3, '0')} SCOUT_RECON ${sd.aheadSummary}`);
+    return sd.aheadSummary;
+  }
+
+  stepScoutDrone(dt: number): void {
+    const sd = this.lab.scoutDrone;
+    const dest = this.destinationPlanet;
+    if (!sd.deployed) {
+      sd.batteryPct = clip(sd.batteryPct + dt * 8, 0, 100);
+      sd.x = this.shipPos[0];
+      sd.y = this.shipPos[1];
+      sd.z = this.shipPos[2] + 1.8;
+      return;
+    }
+
+    const hasAtmo = dest.name === 'marte' || dest.name === 'titan' || dest.name === 'venus' || dest.name === 'tierra';
+    sd.rotorSpinRad += dt * (hasAtmo ? 42 : 14);
+    sd.batteryPct = clip(sd.batteryPct - dt * 0.9, 0, 100);
+
+    if (sd.batteryPct <= 5 && sd.mode !== 'RETURNING') {
+      sd.mode = 'RETURNING';
+      sd.aheadSummary = 'Batería baja: regresando automáticamente a WALLY.';
+    }
+
+    if (sd.mode === 'HOVER_FOLLOW') {
+      const sideX = Math.cos(this.lab.rig.headingRad) * 2.8;
+      const sideY = Math.sin(this.lab.rig.headingRad) * 2.8;
+      sd.targetX = clip(this.shipPos[0] + sideX, -WORLD_HALF, WORLD_HALF);
+      sd.targetY = clip(this.shipPos[1] + sideY, -WORLD_HALF, WORLD_HALF);
+    } else if (sd.mode === 'RETURNING') {
+      sd.targetX = this.shipPos[0];
+      sd.targetY = this.shipPos[1];
+    }
+
+    const dx = sd.targetX - sd.x;
+    const dy = sd.targetY - sd.y;
+    const dist = Math.hypot(dx, dy);
+    const flySpeed = 9.5;
+    if (dist > 0.35) {
+      const step = Math.min(dist, flySpeed * dt);
+      sd.x += (dx / dist) * step;
+      sd.y += (dy / dist) * step;
+      sd.headingRad = Math.atan2(dx, -dy);
+    } else if (sd.mode === 'RETURNING') {
+      sd.deployed = false;
+      sd.mode = 'DOCKED';
+      sd.isAirborne = false;
+      sd.aheadSummary = 'Dron aterrizó en WALLY para recarga rápida.';
+      return;
+    }
+
+    const groundZ = terrainHeightAt(sd.x, sd.y, dest);
+    const targetZ = Math.max(groundZ + 4.2, this.shipPos[2] + 3.6);
+    sd.z += (targetZ - sd.z) * Math.min(1, dt * 4);
+
+    // Sample terrain slope underneath drone
+    const eps = 0.8;
+    const dzdx = (terrainHeightAt(sd.x + eps, sd.y, dest) - terrainHeightAt(sd.x - eps, sd.y, dest)) / (2 * eps);
+    const dzdy = (terrainHeightAt(sd.x, sd.y + eps, dest) - terrainHeightAt(sd.x, sd.y - eps, dest)) / (2 * eps);
+    const slopeDeg = Math.atan(Math.hypot(dzdx, dzdy)) * (180 / Math.PI);
+    sd.aheadSlopeDeg = Number(slopeDeg.toFixed(1));
+
+    if (sd.mode === 'RECON_AHEAD' || sd.mode === 'RECON_CRATER') {
+      const soil = soilTypeAt(sd.x, sd.y, dest);
+      const hazardNote =
+        slopeDeg > 18
+          ? '¡Pendiente abrupta! Precaución.'
+          : soil === 'DEEP_DUST'
+          ? 'Polvo blando (alto hundimiento).'
+          : soil === 'ICE_CRUST'
+          ? 'Corteza helada detectada.'
+          : 'Terreno firme apto para avance.';
+      sd.aheadSummary = `Pendiente ${sd.aheadSlopeDeg}° · ${hazardNote}`;
+    }
+
+    this.droneSlamAccum += dt;
+    if (this.droneSlamAccum >= 0.45) {
+      this.droneSlamAccum = 0;
+      this.performSlamSweep([sd.x, sd.y, groundZ], 6.0, this.rng);
+    }
+  }
+
+  startLaunchWindow(durationS = 150): void {
+    this.lab.launchWindow = {
+      active: true,
+      remainingS: durationS,
+      totalS: durationS,
+      targetSamples: 3,
+      launched: false,
+      launchProgress: 0,
+      outcome: 'NONE',
+      summary: 'Ventana abierta: reúne ≥3 muestras, deposítalas en Nave, sube y sella la compuerta.',
+    };
+    this.log.push(`t=${String(this.t).padStart(3, '0')} LAUNCH_WINDOW Ventana de lanzamiento iniciada (${durationS}s).`);
+  }
+
+  cancelLaunchWindow(): void {
+    this.lab.launchWindow.active = false;
+    this.lab.launchWindow.launched = false;
+    this.lab.launchWindow.launchProgress = 0;
+    this.lab.launchWindow.outcome = 'NONE';
+    this.lab.launchWindow.summary = 'Reto de ventana de lanzamiento cancelado.';
+  }
+
+  stepLaunchWindow(dt: number): void {
+    const lw = this.lab.launchWindow;
+    if (lw.launched) {
+      lw.launchProgress = clip(lw.launchProgress + dt * 0.22, 0, 1);
+      return;
+    }
+    if (!lw.active || dt <= 0) return;
+
+    lw.remainingS = Math.max(0, lw.remainingS - dt);
+
+    // Escalate weather drama during final 60s of launch window
+    if (lw.remainingS <= 60 && this.lab.weather.condition === 'CLEAR') {
+      const dest = this.destinationPlanet.name;
+      const escWeather: WeatherCondition =
+        dest === 'marte'
+          ? 'SANDSTORM'
+          : dest === 'luna' || dest === 'europa' || dest === 'mercurio'
+          ? 'RADIATION'
+          : 'WIND';
+      this.setWeather(escWeather, 0.88);
+    }
+
+    if (lw.remainingS <= 0) {
+      lw.active = false;
+      const hab = this.lab.habitat;
+      if (hab.isSheltered && hab.airlockSealed && hab.samplesStoredInShip >= lw.targetSamples) {
+        lw.launched = true;
+        lw.outcome = 'SUCCESS';
+        lw.summary = '¡Ventana cumplida! Despegue orbital automático completado a tiempo.';
+        this.log.push(`t=${String(this.t).padStart(3, '0')} LAUNCH_SUCCESS ${lw.summary}`);
+      } else if (hab.isSheltered && !hab.airlockSealed) {
+        lw.outcome = 'FAILED_UNSEALED';
+        lw.summary = 'Ventana cerrada con compuerta abierta: imposible presurizar lanzamiento.';
+        this.log.push(`t=${String(this.t).padStart(3, '0')} LAUNCH_FAILED ${lw.summary}`);
+      } else {
+        lw.outcome = 'FAILED_WINDOW';
+        lw.summary = `Ventana expirada: faltó ${!hab.isSheltered ? 'subir a la Nave' : `depositar ≥${lw.targetSamples} muestras`}.`;
+        this.log.push(`t=${String(this.t).padStart(3, '0')} LAUNCH_FAILED ${lw.summary}`);
+      }
+    }
+  }
+
+  triggerEmergencyLaunch(): { success: boolean; message: string } {
+    const lw = this.lab.launchWindow;
+    const hab = this.lab.habitat;
+    if (hab.samplesStoredInShip < lw.targetSamples) {
+      return {
+        success: false,
+        message: `Deposita al menos ${lw.targetSamples} muestras en el Laboratorio de la Nave (actual: ${hab.samplesStoredInShip}).`,
+      };
+    }
+    if (!hab.isSheltered) {
+      return {
+        success: false,
+        message: 'WALLY debe estar dentro de la bahía de la Nave Nodriza antes de despegar.',
+      };
+    }
+    if (!hab.airlockSealed) {
+      return {
+        success: false,
+        message: 'Cierra y sella la rampa/compuerta de la Nave Nodriza antes del lanzamiento.',
+      };
+    }
+    lw.active = false;
+    lw.launched = true;
+    lw.launchProgress = 0.02;
+    lw.outcome = 'SUCCESS';
+    lw.summary = `¡Despegue exitoso con ${lw.remainingS.toFixed(0)}s de margen y ${hab.samplesStoredInShip} muestras!`;
+    this.phase = MissionPhase.TAKEOFF;
+    this.log.push(`t=${String(this.t).padStart(3, '0')} LAUNCH_SUCCESS ${lw.summary}`);
+    return { success: true, message: lw.summary };
+  }
+
+  scanNearbyFeatures(): SurfaceFeature | null {
+    let newlyScanned: SurfaceFeature | null = null;
+    for (const feat of this.lab.surfaceFeatures) {
+      if (feat.scanned) continue;
+      const d = Math.hypot(feat.position[0] - this.shipPos[0], feat.position[1] - this.shipPos[1]);
+      if (d <= feat.radius + 4.2) {
+        feat.scanned = true;
+        this.lab.lastDiscovery = feat;
+        this.sraim.regolith = clip(this.sraim.regolith + 10, 0, 200);
+        this.lab.slamPoints.push({
+          x: feat.position[0],
+          y: feat.position[1],
+          z: feat.position[2] + 0.6,
+          kind: 'mineral',
+        });
+        this.log.push(
+          `t=${String(this.t).padStart(3, '0')} HALLAZGO ${feat.name} [${feat.elementComposition}] — ${feat.scientificNote}`
+        );
+        newlyScanned = feat;
+      }
+    }
+    return newlyScanned;
+  }
+
+  grabNearbySample(): { success: boolean; message: string; mineralRich?: boolean } {
     const fwdX = Math.sin(this.lab.rig.headingRad);
     const fwdY = -Math.cos(this.lab.rig.headingRad);
     const reachDist = 1.6 + this.lab.rig.armExtend * 2.2;
@@ -2618,7 +3516,39 @@ export class Mission {
       }
     }
 
+    // Also check planet-specific SurfaceFeatures nearby
+    let nearbyFeat: SurfaceFeature | null = null;
+    let nearbyFeatDist = Infinity;
+    for (const feat of this.lab.surfaceFeatures) {
+      if (feat.sampled) continue;
+      const dShip = Math.hypot(feat.position[0] - this.shipPos[0], feat.position[1] - this.shipPos[1]);
+      if (dShip <= feat.radius + 4.5 && dShip < nearbyFeatDist) {
+        nearbyFeat = feat;
+        nearbyFeatDist = dShip;
+      }
+    }
+
     this.lab.rig.gripperOpen = 0.12;
+    if (nearbyFeat && (!closest || nearbyFeatDist <= closestDist + 1.2)) {
+      nearbyFeat.scanned = true;
+      nearbyFeat.sampled = true;
+      this.lab.lastDiscovery = nearbyFeat;
+      this.sraim.samplesCollected += 1;
+      const massKg = 3.2;
+      const torqueNm = Number((massKg * this.destinationPlanet.gravity * 0.48).toFixed(1));
+      this.lab.lastGrabMassKg = massKg;
+      this.lab.gripperTorqueNm = torqueNm;
+      this.lab.cartRocks.push({
+        id: nearbyFeat.id,
+        mineralRich: true,
+        massKg,
+      });
+      this.sraim.regolith = clip(this.sraim.regolith + 18, 0, 200);
+      const msg = `Muestra especial extraída: ${nearbyFeat.name} (${nearbyFeat.elementComposition}) → carrito trasero`;
+      this.log.push(`t=${String(this.t).padStart(3, '0')} ARM_GRAB ${msg}`);
+      return { success: true, message: msg, mineralRich: true };
+    }
+
     if (closest) {
       closest.collected = true;
       this.sraim.samplesCollected += 1;
@@ -2639,7 +3569,7 @@ export class Mission {
       const kind = closest.mineralRich ? 'muestra mineral rica' : 'roca de regolito';
       const msg = `Brazo capturó ${closest.id} (${kind}, ${massKg.toFixed(1)} kg · ${torqueNm.toFixed(1)} N·m) → depositada en carrito trasero`;
       this.log.push(`t=${String(this.t).padStart(3, '0')} ARM_GRAB ${msg}`);
-      return { success: true, message: msg };
+      return { success: true, message: msg, mineralRich: closest.mineralRich };
     }
 
     for (const lm of this.lab.landmarks) {
@@ -2657,14 +3587,14 @@ export class Mission {
         });
         const msg = `Muestra tomada en ${lm.name} (2.4 kg · ${this.lab.gripperTorqueNm} N·m) → depositada en carrito trasero`;
         this.log.push(`t=${String(this.t).padStart(3, '0')} ARM_GRAB ${msg}`);
-        return { success: true, message: msg };
+        return { success: true, message: msg, mineralRich: lm.kind === 'mineral_vein' };
       }
     }
 
     this.lab.gripperTorqueNm = 0.8;
     return {
       success: false,
-      message: 'Sin rocas al alcance (acércate a una roca naranja/gris y extiende los brazos).',
+      message: 'Sin rocas o hallazgos al alcance (acércate a una formación o roca naranja/gris y pulsa [G]).',
     };
   }
 
@@ -2673,6 +3603,19 @@ export class Mission {
     let bestDist = Infinity;
     let bestDx = 0;
     let bestDy = 0;
+
+    for (const feat of this.lab.surfaceFeatures) {
+      if (feat.scanned && feat.sampled) continue;
+      const dx = feat.position[0] - this.shipPos[0];
+      const dy = feat.position[1] - this.shipPos[1];
+      const d = Math.hypot(dx, dy);
+      if (d < bestDist) {
+        bestDist = d;
+        bestName = feat.name;
+        bestDx = dx;
+        bestDy = dy;
+      }
+    }
 
     for (const obs of this.lab.obstacles) {
       if (obs.collected || !obs.mineralRich) continue;

@@ -21,15 +21,21 @@ import {
   Download,
   ExternalLink,
   FastForward,
+  Flame,
   FolderOpen,
   Hand,
+  Headphones,
   Home,
+  Image,
   Layers,
   Lightbulb,
   Moon,
+  Mountain,
+  Navigation,
   Pause,
   Play,
   Radio,
+  Rocket,
   RotateCcw,
   ShieldCheck,
   SkipForward,
@@ -37,11 +43,18 @@ import {
   Sparkles,
   Sun,
   Upload,
+  Volume2,
+  VolumeX,
   WifiOff,
   Wrench,
   X,
   XCircle,
 } from 'lucide-react';
+import {
+  AudioListeningMode,
+  describeAcousticMedium,
+  wallyAudio,
+} from './audio/wallyAudio';
 import {
   CameraPreset,
   SceneLayers,
@@ -146,6 +159,19 @@ function WallyWorldApp({ room }: { room: string }) {
   const [copiedRemote, setCopiedRemote] = useState(false);
   const [libsView, setLibsView] = useState<'ship' | 'cart'>('ship');
   const [worldMenuOpen, setWorldMenuOpen] = useState(false);
+  const [audioEnabled, setAudioEnabled] = useState(false);
+  const [audioVolume, setAudioVolume] = useState(0.55);
+  const [listeningMode, setListeningMode] = useState<AudioListeningMode>(() =>
+    wallyAudio.getListeningMode()
+  );
+  const [postcardModal, setPostcardModal] = useState<{
+    photo: CapturedPhoto;
+    dataUrl: string;
+  } | null>(null);
+
+  const lastDiscoveryIdRef = useRef<string | null>(null);
+  const wasLaunchedRef = useRef(false);
+  const wasInTubeRef = useRef(false);
 
   const [layers, setLayers] = useState<SceneLayers>({
     showSlam: true,
@@ -216,6 +242,7 @@ function WallyWorldApp({ room }: { room: string }) {
     (caption?: string, broadcastFn?: (p: CapturedPhoto) => void) => {
       const photo = capturePhotoFnRef.current?.(caption);
       if (photo) {
+        wallyAudio.playPhotoShutter();
         setPhotos((prev) => [photo, ...prev].slice(0, 24));
         mission.log.push(`t=${String(mission.t).padStart(3, '0')} EYE_CAM Foto capturada (${photo.x}, ${photo.y})`);
         setStatusNotice(`Foto tomada desde los ojos de WALLY: ${photo.caption}`);
@@ -239,9 +266,11 @@ function WallyWorldApp({ room }: { room: string }) {
           };
         } else if (cmd.kind === 'set_rig') {
           mission.lab.rig = { ...mission.lab.rig, ...cmd.patch };
+          wallyAudio.playServoTick();
           setTick((n) => n + 1);
         } else if (cmd.kind === 'grab_sample') {
           const res = mission.grabNearbySample();
+          if (res.success) wallyAudio.playGrabSample(Boolean(res.mineralRich));
           setStatusNotice(res.message);
           setTick((n) => n + 1);
         } else if (cmd.kind === 'capture_photo') {
@@ -255,22 +284,29 @@ function WallyWorldApp({ room }: { room: string }) {
           setTick((n) => n + 1);
         } else if (cmd.kind === 'repair_robot') {
           const msg = mission.repairAndCleanRobot();
+          wallyAudio.playRepairComplete();
           setStatusNotice(msg);
           setTick((n) => n + 1);
         } else if (cmd.kind === 'board_ship') {
+          wallyAudio.playRampAirlock(true);
           setStatusNotice(mission.boardSpaceship());
           setTick((n) => n + 1);
         } else if (cmd.kind === 'exit_ship') {
+          wallyAudio.playRampAirlock(true);
           setStatusNotice(mission.exitSpaceship());
           setTick((n) => n + 1);
         } else if (cmd.kind === 'toggle_ramp') {
           setStatusNotice(mission.toggleRamp());
+          wallyAudio.playRampAirlock(mission.lab.habitat.rampOpen);
           setTick((n) => n + 1);
         } else if (cmd.kind === 'service_in_ship') {
+          wallyAudio.playRepairComplete();
           setStatusNotice(mission.serviceRobotInShip());
           setTick((n) => n + 1);
         } else if (cmd.kind === 'unload_samples') {
-          setStatusNotice(mission.unloadSamplesToShipLab().message);
+          const res = mission.unloadSamplesToShipLab();
+          if (res.success) wallyAudio.playDiscoveryChime(true);
+          setStatusNotice(res.message);
           setTick((n) => n + 1);
         } else if (cmd.kind === 'step_mission') {
           mission.runSteps(1);
@@ -382,10 +418,64 @@ function WallyWorldApp({ room }: { room: string }) {
           ? mission.driveStep(fwd, steer, dt)
           : mission.stepHabitatAutopilot(dt);
       const weatherChanged = mission.stepWeather(dt);
+      mission.stepScoutDrone(dt);
+      mission.stepLaunchWindow(dt);
+
+      const lwState = mission.lab.launchWindow;
+      if (lwState.launched && !wasLaunchedRef.current) {
+        wasLaunchedRef.current = true;
+        wallyAudio.playLaunchSequence();
+        setStatusNotice(lwState.summary);
+      } else if (!lwState.launched) {
+        wasLaunchedRef.current = false;
+      }
+
+      const inTubeNow = mission.lab.lavaTube.inside;
+      if (inTubeNow && !wasInTubeRef.current) {
+        wallyAudio.playDiscoveryChime(false);
+        setStatusNotice(
+          `Refugio en ${mission.lab.lavaTube.activeTubeName ?? 'Tubo de Lava'} · Radiación 0%. Pulsa [B] para soltar baliza RF.`
+        );
+      }
+      wasInTubeRef.current = inTubeNow;
+
+      if (rigChanged) {
+        wallyAudio.playServoTick();
+      }
+
+      const disc = mission.lab.lastDiscovery;
+      if (disc && disc.id !== lastDiscoveryIdRef.current) {
+        lastDiscoveryIdRef.current = disc.id;
+        wallyAudio.playDiscoveryChime(true);
+        setStatusNotice(`Hallazgo en ${mission.destinationPlanet.name}: ${disc.name} (${disc.elementComposition})`);
+      }
+
+      wallyAudio.updateFromState({
+        planetName: mission.destinationPlanet.name,
+        phase: mission.phase,
+        weather: mission.lab.weather.condition,
+        weatherIntensity: mission.lab.weather.intensity,
+        windSpeedMs: mission.lab.weather.windSpeedMs,
+        ambientTempC: mission.lab.solarThermal.ambientTempC,
+        internalTempC: mission.lab.composition.internalTempC,
+        isSheltered: mission.lab.habitat.isSheltered,
+        airlockSealed: mission.lab.habitat.airlockSealed,
+        inLavaTube: inTubeNow,
+        dangerLevel: mission.lab.composition.dangerLevel,
+        driveSpeedNorm: moved ? Math.max(Math.abs(fwd), Math.abs(steer) * 0.65, 0.5) : 0,
+        wheelSlipPct: mission.lab.hilFrame.wheel_slip_pct,
+      });
+
+      const needsHudRefresh =
+        weatherChanged ||
+        hasInTransit ||
+        mission.lab.scoutDrone.deployed ||
+        lwState.active ||
+        (lwState.launched && lwState.launchProgress < 1);
 
       if (moved || rigChanged || queueRan) {
         setTick((n) => (n + 1) % 1000000);
-      } else if ((weatherChanged || hasInTransit) && now - lastWeatherTick > 220) {
+      } else if (needsHudRefresh && now - lastWeatherTick > 220) {
         lastWeatherTick = now;
         setTick((n) => (n + 1) % 1000000);
       }
@@ -423,6 +513,14 @@ function WallyWorldApp({ room }: { room: string }) {
       }
       if ((e.key === 'g' || e.key === 'G') && !e.repeat) {
         const res = mission.grabNearbySample();
+        if (res.success) wallyAudio.playGrabSample(Boolean(res.mineralRich));
+        setStatusNotice(res.message);
+        setTick((n) => n + 1);
+        return;
+      }
+      if ((e.key === 'b' || e.key === 'B') && !e.repeat) {
+        const res = mission.dropMeshBeacon();
+        if (res.success) wallyAudio.playBeaconDrop();
         setStatusNotice(res.message);
         setTick((n) => n + 1);
         return;
@@ -576,8 +674,34 @@ function WallyWorldApp({ room }: { room: string }) {
 
   const handleRepairRobot = () => {
     const msg = mission.repairAndCleanRobot();
+    wallyAudio.playRepairComplete();
     setTick((n) => n + 1);
     setStatusNotice(msg);
+  };
+
+  const handleToggleAudio = async () => {
+    const active = await wallyAudio.toggle();
+    setAudioEnabled(active);
+    if (active) {
+      wallyAudio.setVolume(audioVolume);
+    }
+  };
+
+  const handleToggleListeningMode = () => {
+    const next: AudioListeningMode =
+      listeningMode === 'SCIENTIFIC_SONIFICATION' ? 'HUMAN_EAR' : 'SCIENTIFIC_SONIFICATION';
+    setListeningMode(next);
+    wallyAudio.setListeningMode(next);
+    setStatusNotice(
+      next === 'HUMAN_EAR'
+        ? 'Modo Oído Humano: silencio acústico en vacío espacial; solo vibración por chasis.'
+        : 'Modo Estación NASA: sonificación EM y plasma espacial activa en todo el sistema.'
+    );
+  };
+
+  const handleOpenPostcard = async (photo: CapturedPhoto) => {
+    const dataUrl = await generateSciencePostcardDataUrl(photo);
+    setPostcardModal({ photo, dataUrl });
   };
 
   const handleApplyMissionProfile = (profileId: MissionProfileId) => {
@@ -768,6 +892,25 @@ function WallyWorldApp({ room }: { room: string }) {
   const headingDeg = ((rig.headingRad * 180) / Math.PI + 360) % 360;
   const nearestTarget = mission.nearestTargetInfo();
 
+  const acousticDescriptor = describeAcousticMedium(
+    {
+      planetName: dest.name,
+      phase: mission.phase,
+      weather: mission.lab.weather.condition,
+      weatherIntensity: mission.lab.weather.intensity,
+      windSpeedMs: mission.lab.weather.windSpeedMs,
+      ambientTempC: mission.lab.solarThermal.ambientTempC,
+      internalTempC: mission.lab.composition.internalTempC,
+      isSheltered: mission.lab.habitat.isSheltered,
+      airlockSealed: mission.lab.habitat.airlockSealed,
+      inLavaTube: mission.lab.lavaTube.inside,
+      dangerLevel: mission.lab.composition.dangerLevel,
+      driveSpeedNorm: 0,
+      wheelSlipPct: hil.wheel_slip_pct,
+    },
+    listeningMode
+  );
+
   return (
     <div style={styles.appShell}>
       {/* Top Telemetry Ribbon */}
@@ -788,6 +931,41 @@ function WallyWorldApp({ room }: { room: string }) {
         </div>
 
         <div style={styles.headerActions}>
+          <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              style={audioEnabled ? styles.btnActive : styles.btnSecondary}
+              onClick={handleToggleAudio}
+              title={acousticDescriptor.label}
+            >
+              {audioEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+              {audioEnabled ? acousticDescriptor.label : 'Audio OFF'}
+            </button>
+            <button
+              type="button"
+              style={listeningMode === 'HUMAN_EAR' ? styles.btnActive : styles.btnSecondary}
+              onClick={handleToggleListeningMode}
+              title="Alternar entre Sonificación EM NASA y Oído Humano real en vacío"
+            >
+              <Headphones size={14} />
+              {listeningMode === 'HUMAN_EAR' ? 'Oído Humano' : 'NASA EM'}
+            </button>
+            {audioEnabled && (
+              <input
+                type="range"
+                aria-label="Volumen de sonido"
+                min={0}
+                max={100}
+                value={Math.round(audioVolume * 100)}
+                onChange={(e) => {
+                  const v = Number(e.target.value) / 100;
+                  setAudioVolume(v);
+                  wallyAudio.setVolume(v);
+                }}
+                style={{ width: 62, accentColor: '#06b6d4' }}
+              />
+            )}
+          </div>
           <button
             type="button"
             style={styles.btnSecondary}
@@ -909,6 +1087,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     unit="°"
                     onChange={(v) => {
                       mission.lab.rig.armPitchDeg = v;
+                      wallyAudio.playServoTick();
                       setTick((n) => n + 1);
                     }}
                   />
@@ -920,6 +1099,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     unit="%"
                     onChange={(v) => {
                       mission.lab.rig.armExtend = v / 100;
+                      wallyAudio.playServoTick();
                       setTick((n) => n + 1);
                     }}
                   />
@@ -931,6 +1111,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     unit="%"
                     onChange={(v) => {
                       mission.lab.rig.gripperOpen = v / 100;
+                      wallyAudio.playServoTick();
                       setTick((n) => n + 1);
                     }}
                   />
@@ -942,6 +1123,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     unit="°"
                     onChange={(v) => {
                       mission.lab.rig.headYawDeg = v;
+                      wallyAudio.playServoTick();
                       setTick((n) => n + 1);
                     }}
                   />
@@ -953,6 +1135,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     unit="°"
                     onChange={(v) => {
                       mission.lab.rig.headPitchDeg = v;
+                      wallyAudio.playServoTick();
                       setTick((n) => n + 1);
                     }}
                   />
@@ -964,6 +1147,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     style={styles.btnPrimary}
                     onClick={() => {
                       const res = mission.grabNearbySample();
+                      if (res.success) wallyAudio.playGrabSample(Boolean(res.mineralRich));
                       setStatusNotice(res.message);
                       setTick((n) => n + 1);
                     }}
@@ -1133,6 +1317,7 @@ function WallyWorldApp({ room }: { room: string }) {
                         mission.lab.habitat.isSheltered || mission.lab.habitat.isOnRamp
                           ? mission.exitSpaceship()
                           : mission.boardSpaceship();
+                      wallyAudio.playRampAirlock(true);
                       setStatusNotice(msg);
                       setTick((n) => n + 1);
                     }}
@@ -1147,6 +1332,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     style={styles.btnSecondary}
                     onClick={() => {
                       setStatusNotice(mission.toggleRamp());
+                      wallyAudio.playRampAirlock(mission.lab.habitat.rampOpen);
                       setTick((n) => n + 1);
                     }}
                   >
@@ -1157,6 +1343,7 @@ function WallyWorldApp({ room }: { room: string }) {
                     type="button"
                     style={styles.btnSecondary}
                     onClick={() => {
+                      wallyAudio.playRepairComplete();
                       setStatusNotice(mission.serviceRobotInShip());
                       setTick((n) => n + 1);
                     }}
@@ -1167,11 +1354,173 @@ function WallyWorldApp({ room }: { room: string }) {
                     type="button"
                     style={styles.btnSecondary}
                     onClick={() => {
-                      setStatusNotice(mission.unloadSamplesToShipLab().message);
+                      const res = mission.unloadSamplesToShipLab();
+                      if (res.success) wallyAudio.playDiscoveryChime(true);
+                      setStatusNotice(res.message);
                       setTick((n) => n + 1);
                     }}
                   >
                     <Archive size={14} /> Depositar Muestras
+                  </button>
+                </div>
+              </section>
+
+              <section style={styles.card}>
+                <div style={styles.sectionHeaderRow}>
+                  <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+                    <Mountain size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+                    Tubo de Lava y Balizas RF
+                  </h2>
+                  <span
+                    className="font-mono-tabular"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: mission.lab.lavaTube.inside
+                        ? '#22c55e'
+                        : mission.lab.lavaTube.nearbyTubeId
+                        ? '#f59e0b'
+                        : '#94a3b8',
+                    }}
+                  >
+                    {mission.lab.lavaTube.inside
+                      ? 'DENTRO · RAD 0%'
+                      : mission.lab.lavaTube.nearbyTubeId
+                      ? 'ENTRADA CERCA'
+                      : 'EXTERIOR'}
+                  </span>
+                </div>
+
+                <div style={{ ...styles.kvGrid, marginTop: 8 }}>
+                  <KVRow
+                    label="Caverna / Refugio"
+                    value={
+                      mission.lab.lavaTube.inside
+                        ? mission.lab.lavaTube.activeTubeName ?? 'Tubo Activo'
+                        : mission.lab.lavaTube.nearbyTubeName ?? 'Explora arcos volcánicos'
+                    }
+                  />
+                  <KVRow
+                    label="Escudo Radiación / Malla"
+                    value={`${mission.lab.lavaTube.radiationShieldPct}% · ${mission.lab.lavaTube.droppedBeacons.length}/16 balizas · RF ${mission.lab.commsLOS.signalStrengthPct}%`}
+                  />
+                </div>
+
+                <div style={{ ...styles.btnRow, marginTop: 10 }}>
+                  <button
+                    type="button"
+                    style={mission.lab.lavaTube.inside ? styles.btnActive : styles.btnSecondary}
+                    onClick={() => {
+                      const res = mission.toggleLavaTubeShelter();
+                      if (res.success) wallyAudio.playDiscoveryChime(res.inside);
+                      setStatusNotice(res.message);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    <Mountain size={14} />
+                    {mission.lab.lavaTube.inside ? 'Salir del Tubo' : 'Entrar al Tubo'}
+                  </button>
+                  <button
+                    type="button"
+                    style={styles.btnPrimary}
+                    onClick={() => {
+                      const res = mission.dropMeshBeacon();
+                      if (res.success) wallyAudio.playBeaconDrop();
+                      setStatusNotice(res.message);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    <Radio size={14} /> Baliza RF [B]
+                  </button>
+                </div>
+              </section>
+
+              <section style={styles.card}>
+                <div style={styles.sectionHeaderRow}>
+                  <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+                    <Navigation size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+                    {mission.lab.scoutDrone.vehicleLabel}
+                  </h2>
+                  <span
+                    className="font-mono-tabular"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 700,
+                      color: mission.lab.scoutDrone.deployed ? '#22d3ee' : '#94a3b8',
+                    }}
+                  >
+                    {mission.lab.scoutDrone.deployed ? 'EN VUELO' : 'ACOPLADO'}
+                  </span>
+                </div>
+
+                <div style={{ marginTop: 8 }}>
+                  <MetricBar
+                    label="Batería Dron"
+                    value={mission.lab.scoutDrone.batteryPct}
+                    max={100}
+                    color={healthColor(mission.lab.scoutDrone.batteryPct)}
+                  />
+                  <KVRow
+                    label="Talud Explorado"
+                    value={`${mission.lab.scoutDrone.aheadSlopeDeg.toFixed(1)}°`}
+                  />
+                </div>
+                <div style={styles.dangerBox}>
+                  <div style={{ fontSize: 11, color: '#cbd5e1' }}>
+                    {mission.lab.scoutDrone.aheadSummary}
+                  </div>
+                </div>
+
+                <div style={{ ...styles.btnRow, marginTop: 8 }}>
+                  <button
+                    type="button"
+                    style={mission.lab.scoutDrone.deployed ? styles.btnActive : styles.btnPrimary}
+                    onClick={() => {
+                      const res = mission.toggleScoutDrone();
+                      wallyAudio.playTelemetryBlip(res.deployed ? 780 : 420, 0.1, 0.08);
+                      setStatusNotice(res.message);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    {mission.lab.scoutDrone.deployed ? 'Recoger Dron' : 'Desplegar Dron'}
+                  </button>
+                  <button
+                    type="button"
+                    style={styles.btnSecondary}
+                    onClick={() => {
+                      const msg = mission.commandScoutRecon('AHEAD');
+                      wallyAudio.playTelemetryBlip(680, 0.09, 0.08);
+                      setStatusNotice(msg);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    Explorar 16m
+                  </button>
+                  <button
+                    type="button"
+                    style={styles.btnSecondary}
+                    onClick={() => {
+                      const msg = mission.commandScoutRecon('NEAREST_CRATER');
+                      wallyAudio.playTelemetryBlip(720, 0.09, 0.08);
+                      setStatusNotice(msg);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    Cráter
+                  </button>
+                  <button
+                    type="button"
+                    style={cameraPreset === 'drone_cam' ? styles.btnActive : styles.btnSecondary}
+                    onClick={() => {
+                      if (!mission.lab.scoutDrone.deployed) {
+                        mission.toggleScoutDrone();
+                      }
+                      setCameraPreset('drone_cam');
+                      setCameraPresetTrigger((n) => n + 1);
+                      setTick((n) => n + 1);
+                    }}
+                  >
+                    <Camera size={13} /> Cámara Aérea
                   </button>
                 </div>
               </section>
@@ -1211,6 +1560,14 @@ function WallyWorldApp({ room }: { room: string }) {
 
           {leftTab === 'lab' && (
             <>
+              <AcousticSpectrogramCard
+                audioEnabled={audioEnabled}
+                listeningMode={listeningMode}
+                mediumLabel={acousticDescriptor.label}
+                onToggleAudio={handleToggleAudio}
+                onToggleMode={handleToggleListeningMode}
+              />
+
               <section style={styles.card}>
                 <h2 style={styles.cardTitle}>Simulador Climático y Peligros 3D</h2>
                 <label style={styles.label}>
@@ -1729,6 +2086,48 @@ function WallyWorldApp({ room }: { room: string }) {
                   <KVRow label="SRM Actual" value={`y=${curY}, x=${curX} · V=${currentV.toFixed(0)} · Sp=${currentSp.toFixed(0)}`} />
                 </div>
               </section>
+
+              <section style={styles.card}>
+                <div style={styles.sectionHeaderRow}>
+                  <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+                    Hallazgos en {dest.name.toUpperCase()}
+                  </h2>
+                  <span className="font-mono-tabular" style={{ fontSize: 11, color: '#22d3ee' }}>
+                    {mission.lab.surfaceFeatures.filter((f) => f.scanned).length}/{mission.lab.surfaceFeatures.length} escaneados
+                  </span>
+                </div>
+                <p style={{ margin: '6px 0 8px 0', fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                  Acércate a formaciones geológicas en el mapa 3D para escanearlas y pulsa [G] para tomar muestras.
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 220, overflowY: 'auto' }}>
+                  {mission.lab.surfaceFeatures.map((feat) => {
+                    const distM = Math.hypot(
+                      feat.position[0] - mission.shipPos[0],
+                      feat.position[1] - mission.shipPos[1]
+                    );
+                    return (
+                      <div key={feat.id} style={styles.testRow}>
+                        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                          <span style={{ fontSize: 11, fontWeight: 600, color: feat.sampled ? '#86efac' : feat.scanned ? '#22d3ee' : '#e2e8f0' }}>
+                            {feat.name}
+                          </span>
+                          <span className="font-mono-tabular" style={{ fontSize: 10, color: '#94a3b8', whiteSpace: 'nowrap' }}>
+                            {distM.toFixed(0)} m
+                          </span>
+                        </div>
+                        <div className="font-mono-tabular" style={{ fontSize: 10, color: feat.accentColor, marginTop: 2 }}>
+                          {feat.elementComposition} · {feat.sampled ? 'Muestreado' : feat.scanned ? 'Escaneado' : 'Sin explorar'}
+                        </div>
+                        {feat.scanned && (
+                          <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2, lineHeight: 1.35 }}>
+                            {feat.scientificNote}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              </section>
             </>
           )}
 
@@ -1750,8 +2149,109 @@ function WallyWorldApp({ room }: { room: string }) {
                 ? '#f59e0b'
                 : '#22c55e';
 
+            const lw = mission.lab.launchWindow;
+            const hab = mission.lab.habitat;
+            const lwMins = Math.floor(lw.remainingS / 60);
+            const lwSecs = Math.floor(lw.remainingS % 60);
+
             return (
               <>
+                {/* Misión Retorno con Ventana de Lanzamiento Contrarreloj */}
+                <section style={styles.card}>
+                  <div style={styles.sectionHeaderRow}>
+                    <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+                      <Rocket size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+                      Retorno y Ventana Orbital
+                    </h2>
+                    <span
+                      className="font-mono-tabular"
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 700,
+                        color: lw.launched
+                          ? '#22c55e'
+                          : lw.active && lw.remainingS < 30
+                          ? '#ef4444'
+                          : lw.active
+                          ? '#f59e0b'
+                          : '#94a3b8',
+                      }}
+                    >
+                      {lw.launched
+                        ? 'EN ÓRBITA'
+                        : lw.active
+                        ? `T-${String(lwMins).padStart(2, '0')}:${String(lwSecs).padStart(2, '0')}`
+                        : lw.outcome !== 'NONE'
+                        ? lw.outcome
+                        : 'LISTO (150s)'}
+                    </span>
+                  </div>
+
+                  <p style={{ margin: '6px 0 8px 0', fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                    {lw.summary}
+                  </p>
+
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {[
+                      {
+                        ok: hab.samplesStoredInShip >= lw.targetSamples,
+                        label: `Muestras en Laboratorio Nave (${hab.samplesStoredInShip}/${lw.targetSamples})`,
+                      },
+                      {
+                        ok: hab.isSheltered,
+                        label: hab.isSheltered ? 'WALLY dentro de bahía' : 'Subir WALLY a la Nave Nodriza',
+                      },
+                      {
+                        ok: hab.airlockSealed,
+                        label: hab.airlockSealed ? 'Compuerta / rampa sellada' : 'Cerrar y sellar compuerta',
+                      },
+                    ].map((item) => (
+                      <div key={item.label} style={styles.testRow}>
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 11, color: item.ok ? '#86efac' : '#e2e8f0' }}>
+                          {item.ok ? <CheckCircle2 size={12} color="#22c55e" /> : <Clock size={12} color="#64748b" />}
+                          {item.label}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div style={{ ...styles.btnRow, marginTop: 10 }}>
+                    <button
+                      type="button"
+                      style={lw.active ? styles.btnAlert : styles.btnSecondary}
+                      onClick={() => {
+                        if (lw.active || lw.launched) {
+                          mission.cancelLaunchWindow();
+                          setStatusNotice('Ventana de lanzamiento cancelada.');
+                        } else {
+                          mission.startLaunchWindow(150);
+                          wallyAudio.playTelemetryBlip(720, 0.12, 0.1);
+                          setStatusNotice('¡Contrarreloj de retorno iniciado (150s)!');
+                        }
+                        setTick((n) => n + 1);
+                      }}
+                    >
+                      <Clock size={13} />
+                      {lw.active || lw.launched ? 'Cancelar / Reset' : 'Iniciar Contrarreloj'}
+                    </button>
+                    <button
+                      type="button"
+                      style={styles.btnPrimary}
+                      onClick={() => {
+                        const res = mission.triggerEmergencyLaunch();
+                        if (res.success) {
+                          wasLaunchedRef.current = true;
+                          wallyAudio.playLaunchSequence();
+                        }
+                        setStatusNotice(res.message);
+                        setTick((n) => n + 1);
+                      }}
+                    >
+                      <Flame size={13} /> Despegue
+                    </button>
+                  </div>
+                </section>
+
                 {/* 7. Cuaderno de Misión y Rúbrica Automática */}
                 <section style={styles.card}>
                   <div style={styles.sectionHeaderRow}>
@@ -2070,6 +2570,101 @@ function WallyWorldApp({ room }: { room: string }) {
               onExportViewportRef={setExportViewportRef}
             />
 
+            {/* Top Viewport Overlays: Launch Window Countdown & Lava Tube Shield */}
+            {(mission.lab.launchWindow.active ||
+              mission.lab.launchWindow.launched ||
+              mission.lab.launchWindow.outcome !== 'NONE') && (
+              <div
+                style={{
+                  ...styles.launchBanner,
+                  borderColor: mission.lab.launchWindow.launched
+                    ? '#22c55e'
+                    : mission.lab.launchWindow.remainingS < 30
+                    ? '#ef4444'
+                    : '#f59e0b',
+                }}
+                className="font-mono-tabular"
+              >
+                <Rocket
+                  size={14}
+                  color={
+                    mission.lab.launchWindow.launched
+                      ? '#22c55e'
+                      : mission.lab.launchWindow.remainingS < 30
+                      ? '#ef4444'
+                      : '#f59e0b'
+                  }
+                />
+                <span>
+                  {mission.lab.launchWindow.launched
+                    ? `ASCENSO ORBITAL ${(mission.lab.launchWindow.launchProgress * 100).toFixed(0)}%`
+                    : mission.lab.launchWindow.active
+                    ? `VENTANA T-${String(Math.floor(mission.lab.launchWindow.remainingS / 60)).padStart(2, '0')}:${String(Math.floor(mission.lab.launchWindow.remainingS % 60)).padStart(2, '0')}`
+                    : mission.lab.launchWindow.outcome}
+                </span>
+                <span style={{ color: '#94a3b8' }}>
+                  · Muestras {mission.lab.habitat.samplesStoredInShip}/3 ·{' '}
+                  {mission.lab.habitat.isSheltered ? 'En Bahía' : 'Fuera'} ·{' '}
+                  {mission.lab.habitat.airlockSealed ? 'Sellada' : 'Abierta'}
+                </span>
+                {mission.lab.launchWindow.active &&
+                  mission.lab.habitat.isSheltered &&
+                  mission.lab.habitat.airlockSealed &&
+                  mission.lab.habitat.samplesStoredInShip >= 3 && (
+                    <button
+                      type="button"
+                      style={{ ...styles.btnPrimary, padding: '2px 8px', fontSize: 10 }}
+                      onClick={() => {
+                        const res = mission.triggerEmergencyLaunch();
+                        if (res.success) {
+                          wasLaunchedRef.current = true;
+                          wallyAudio.playLaunchSequence();
+                        }
+                        setStatusNotice(res.message);
+                        setTick((n) => n + 1);
+                      }}
+                    >
+                      Despegar Ahora
+                    </button>
+                  )}
+              </div>
+            )}
+
+            {(mission.lab.lavaTube.inside || mission.lab.lavaTube.nearbyTubeId) && (
+              <div style={styles.tubeBanner} className="font-mono-tabular">
+                <Mountain size={13} color={mission.lab.lavaTube.inside ? '#22c55e' : '#f59e0b'} />
+                <span>
+                  {mission.lab.lavaTube.inside
+                    ? `${mission.lab.lavaTube.activeTubeName ?? 'Tubo de Lava'} · RAD 0%`
+                    : `${mission.lab.lavaTube.nearbyTubeName ?? 'Caverna'} cerca`}
+                </span>
+                <button
+                  type="button"
+                  style={{ ...styles.camBtnActive, padding: '2px 7px', fontSize: 10 }}
+                  onClick={() => {
+                    const res = mission.toggleLavaTubeShelter();
+                    if (res.success) wallyAudio.playDiscoveryChime(res.inside);
+                    setStatusNotice(res.message);
+                    setTick((n) => n + 1);
+                  }}
+                >
+                  {mission.lab.lavaTube.inside ? 'Salir' : 'Refugiarse'}
+                </button>
+                <button
+                  type="button"
+                  style={{ ...styles.btnSecondary, padding: '2px 7px', fontSize: 10 }}
+                  onClick={() => {
+                    const res = mission.dropMeshBeacon();
+                    if (res.success) wallyAudio.playBeaconDrop();
+                    setStatusNotice(res.message);
+                    setTick((n) => n + 1);
+                  }}
+                >
+                  Baliza [B]
+                </button>
+              </div>
+            )}
+
             {/* Binocular Optical Reticle HUD when viewing through WALL-E's Eyes */}
             {cameraPreset === 'eye_cam' && (
               <div
@@ -2100,6 +2695,24 @@ function WallyWorldApp({ room }: { room: string }) {
                   <span>{mission.lab.composition.dangerLevel}</span>
                   <span>·</span>
                   <span>[ESPACIO] FOTO</span>
+                </div>
+              </div>
+            )}
+
+            {/* Aerial Scout Drone FPV Reticle HUD */}
+            {cameraPreset === 'drone_cam' && (
+              <div style={{ ...styles.eyeCamOverlay, borderColor: 'rgba(245, 158, 11, 0.45)' }}>
+                <div style={styles.eyeCamCrosshair}>
+                  <div style={{ ...styles.eyeCamReticleCircle, borderColor: 'rgba(245, 158, 11, 0.55)', borderRadius: 6 }} />
+                </div>
+                <div style={{ ...styles.eyeCamBottomHud, borderColor: '#f59e0b', color: '#fde68a' }} className="font-mono-tabular">
+                  <span>{mission.lab.scoutDrone.vehicleLabel.toUpperCase()}</span>
+                  <span>·</span>
+                  <span>BAT {mission.lab.scoutDrone.batteryPct.toFixed(0)}%</span>
+                  <span>·</span>
+                  <span>TALUD {mission.lab.scoutDrone.aheadSlopeDeg.toFixed(1)}°</span>
+                  <span>·</span>
+                  <span>[ESPACIO] FOTO AÉREA</span>
                 </div>
               </div>
             )}
@@ -2172,6 +2785,7 @@ function WallyWorldApp({ room }: { room: string }) {
               >
                 <option value="follow_ship">Vista: Seguir Nave</option>
                 <option value="eye_cam">Vista: Ojos de WALLY</option>
+                <option value="drone_cam">Vista: Dron Aéreo</option>
                 <option value="orbital">Vista: Orbital</option>
                 <option value="slam_top">Vista: Mapa SLAM</option>
               </select>
@@ -2306,14 +2920,35 @@ function WallyWorldApp({ room }: { room: string }) {
                       <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {p.planet.toUpperCase()} ({p.x},{p.y}) · {p.headingDeg}°
                       </span>
-                      <a
-                        href={p.dataUrl}
-                        download={`${p.id}.jpg`}
-                        style={{ color: '#06b6d4', display: 'inline-flex', alignItems: 'center' }}
-                        title="Descargar foto"
-                      >
-                        <Download size={12} />
-                      </a>
+                      <div style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                        <button
+                          type="button"
+                          onClick={() => handleOpenPostcard(p)}
+                          style={{
+                            background: 'none',
+                            border: 'none',
+                            color: '#f59e0b',
+                            cursor: 'pointer',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 2,
+                            padding: 0,
+                            fontSize: 10,
+                            fontWeight: 600,
+                          }}
+                          title="Generar Postal Científica PNG"
+                        >
+                          <Image size={12} /> Postal
+                        </button>
+                        <a
+                          href={p.dataUrl}
+                          download={`${p.id}.jpg`}
+                          style={{ color: '#06b6d4', display: 'inline-flex', alignItems: 'center' }}
+                          title="Descargar foto"
+                        >
+                          <Download size={12} />
+                        </a>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -2407,7 +3042,8 @@ function WallyWorldApp({ room }: { room: string }) {
                     line.includes('AUTONOMOUS_LOCAL') ||
                     line.includes('RADIACIÓN') ||
                     line.includes('TORMENTA_ARENA') ||
-                    line.includes('LLUVIA');
+                    line.includes('LLUVIA') ||
+                    line.includes('LAUNCH_FAILED');
                   const isHighlight =
                     line.includes('REPLICATE') ||
                     line.includes('EYE_CAM') ||
@@ -2419,6 +3055,10 @@ function WallyWorldApp({ room }: { room: string }) {
                     line.includes('PERFIL_NASA') ||
                     line.includes('LATENCY_') ||
                     line.includes('RF_PLANNER') ||
+                    line.includes('LAVA_TUBE') ||
+                    line.includes('BEACON') ||
+                    line.includes('SCOUT_') ||
+                    line.includes('LAUNCH_') ||
                     line.includes('CLIMA');
                   return (
                     <div
@@ -2438,6 +3078,49 @@ function WallyWorldApp({ room }: { room: string }) {
           </section>
         </aside>
       </main>
+
+      {/* Astrobiology Field Log Postcard Modal */}
+      {postcardModal && (
+        <div style={styles.modalBackdrop} onClick={() => setPostcardModal(null)}>
+          <div style={styles.modalCard} onClick={(e) => e.stopPropagation()}>
+            <div style={styles.sectionHeaderRow}>
+              <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+                <Image size={14} style={{ marginRight: 6, verticalAlign: 'middle' }} />
+                Bitácora de Astrobiología · Postal Científica
+              </h2>
+              <button
+                type="button"
+                aria-label="Cerrar postal"
+                onClick={() => setPostcardModal(null)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', padding: 4 }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <img
+              src={postcardModal.dataUrl}
+              alt={`Postal científica ${postcardModal.photo.planet}`}
+              style={{ width: '100%', borderRadius: 6, border: '1px solid #334155', marginTop: 10, display: 'block' }}
+            />
+            <div style={{ ...styles.btnRow, marginTop: 12, justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                style={styles.btnSecondary}
+                onClick={() => setPostcardModal(null)}
+              >
+                Cerrar
+              </button>
+              <a
+                href={postcardModal.dataUrl}
+                download={`postal_${postcardModal.photo.planet}_${postcardModal.photo.id}.png`}
+                style={{ ...styles.btnPrimary, textDecoration: 'none' }}
+              >
+                <Download size={14} /> Descargar Postal PNG
+              </a>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
@@ -2713,6 +3396,264 @@ function MetricBar({
       </div>
     </div>
   );
+}
+
+function AcousticSpectrogramCard({
+  audioEnabled,
+  listeningMode,
+  mediumLabel,
+  onToggleAudio,
+  onToggleMode,
+}: {
+  audioEnabled: boolean;
+  listeningMode: AudioListeningMode;
+  mediumLabel: string;
+  onToggleAudio: () => void;
+  onToggleMode: () => void;
+}) {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    let rafId = 0;
+    const draw = () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const w = canvas.width;
+          const h = canvas.height;
+          ctx.fillStyle = '#07090e';
+          ctx.fillRect(0, 0, w, h);
+
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, h * 0.5);
+          ctx.lineTo(w, h * 0.5);
+          ctx.stroke();
+
+          const bins = wallyAudio.getSpectrumData(24);
+          const slotW = w / bins.length;
+          for (let i = 0; i < bins.length; i++) {
+            const val = audioEnabled ? bins[i] : 0.03;
+            const barH = Math.max(2, val * (h - 8));
+            ctx.fillStyle = val > 0.65 ? '#f59e0b' : val > 0.35 ? '#22d3ee' : '#06b6d4';
+            ctx.fillRect(i * slotW + 2, h - barH - 2, Math.max(2, slotW - 4), barH);
+          }
+        }
+      }
+      rafId = requestAnimationFrame(draw);
+    };
+    rafId = requestAnimationFrame(draw);
+    return () => cancelAnimationFrame(rafId);
+  }, [audioEnabled]);
+
+  return (
+    <section style={styles.card}>
+      <div style={styles.sectionHeaderRow}>
+        <h2 style={{ ...styles.cardTitle, margin: 0 }}>
+          <Headphones size={13} style={{ marginRight: 5, verticalAlign: 'middle' }} />
+          Laboratorio Acústico NASA / Espectro
+        </h2>
+        <button
+          type="button"
+          style={listeningMode === 'HUMAN_EAR' ? styles.btnActive : styles.btnSecondary}
+          onClick={onToggleMode}
+        >
+          {listeningMode === 'HUMAN_EAR' ? 'Oído Humano' : 'Sonificación EM'}
+        </button>
+      </div>
+      <div className="font-mono-tabular" style={{ fontSize: 10, color: '#22d3ee', marginTop: 6 }}>
+        Medio: {mediumLabel}
+      </div>
+      <canvas
+        ref={canvasRef}
+        width={270}
+        height={64}
+        style={{
+          width: '100%',
+          height: 64,
+          borderRadius: 4,
+          border: '1px solid #1e293b',
+          marginTop: 6,
+          display: 'block',
+        }}
+      />
+      <p style={{ margin: '6px 0 0 0', fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+        {listeningMode === 'HUMAN_EAR'
+          ? 'En el vacío espacial el aire no propaga sonido; solo percibes vibraciones mecánicas conducidas por el chasis.'
+          : 'Estación NASA: traduce campo EM, plasma y viento solar en frecuencias audibles en vivo.'}
+      </p>
+      {!audioEnabled && (
+        <button
+          type="button"
+          style={{ ...styles.btnPrimary, width: '100%', marginTop: 8, justifyContent: 'center' }}
+          onClick={onToggleAudio}
+        >
+          <Volume2 size={13} /> Activar Audio en Vivo
+        </button>
+      )}
+    </section>
+  );
+}
+
+function generateSciencePostcardDataUrl(photo: CapturedPhoto): Promise<string> {
+  return new Promise((resolve) => {
+    const w = 960;
+    const h = 640;
+    const canvas = document.createElement('canvas');
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      resolve(photo.dataUrl);
+      return;
+    }
+
+    const drawCard = (img: HTMLImageElement | null) => {
+      // Background & outer frame
+      ctx.fillStyle = '#07090e';
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(14, 14, w - 28, h - 28);
+
+      // Header band
+      ctx.fillStyle = '#0f141c';
+      ctx.fillRect(16, 16, w - 32, 62);
+      ctx.strokeStyle = '#06b6d4';
+      ctx.beginPath();
+      ctx.moveTo(16, 78);
+      ctx.lineTo(w - 16, 78);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '700 20px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`WALLY LAB 3D · BITÁCORA DE CAMPO (${photo.planet.toUpperCase()})`, 32, 46);
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '500 13px "JetBrains Mono", monospace';
+      ctx.fillText(
+        `ID ${photo.id.toUpperCase()}  ·  POS (${photo.x}m, ${photo.y}m, ${photo.z}m)  ·  RUMBO ${photo.headingDeg}°`,
+        32,
+        66
+      );
+
+      // Left photo panel
+      const px = 32;
+      const py = 96;
+      const pw = 540;
+      const ph = 420;
+      ctx.fillStyle = '#0b1018';
+      ctx.fillRect(px, py, pw, ph);
+      if (img) {
+        ctx.drawImage(img, px, py, pw, ph);
+      }
+      ctx.strokeStyle = '#06b6d4';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(px, py, pw, ph);
+
+      // Right scientific log column
+      const rx = 594;
+      const rw = w - rx - 32;
+      ctx.fillStyle = '#0f141c';
+      ctx.fillRect(rx, py, rw, ph);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(rx, py, rw, ph);
+
+      let cy = py + 28;
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.fillText('TELEMETRÍA AMBIENTAL', rx + 16, cy);
+      cy += 22;
+
+      const meta = photo.meta;
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 13px "JetBrains Mono", monospace';
+      ctx.fillText(`Temp. Exterior: ${meta ? `${meta.ambientTempC} °C` : 'N/D'}`, rx + 16, cy);
+      cy += 20;
+      ctx.fillText(`Clima: ${meta ? meta.weather : 'N/D'}`, rx + 16, cy);
+      cy += 30;
+
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '700 13px "JetBrains Mono", monospace';
+      ctx.fillText('HALLAZGO GEOLÓGICO CERCANO', rx + 16, cy);
+      cy += 22;
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = '600 14px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(meta?.nearestFeatureName ?? 'Terreno de exploración abierto', rx + 16, cy);
+      cy += 20;
+      ctx.fillStyle = '#f59e0b';
+      ctx.font = '500 12px "JetBrains Mono", monospace';
+      ctx.fillText(meta?.nearestFeatureComposition ?? 'Regolito superficial estándar', rx + 16, cy);
+      cy += 20;
+
+      // Word-wrap scientific note
+      const noteText =
+        meta?.nearestFeatureNote ??
+        'Registro visual georreferenciado para archivo de astrobiología planetaria.';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.font = '400 12px "Plus Jakarta Sans", sans-serif';
+      const words = noteText.split(' ');
+      let line = '';
+      for (const word of words) {
+        const test = line ? `${line} ${word}` : word;
+        if (ctx.measureText(test).width > rw - 32) {
+          ctx.fillText(line, rx + 16, cy);
+          cy += 17;
+          line = word;
+          if (cy > py + 260) break;
+        } else {
+          line = test;
+        }
+      }
+      if (line && cy <= py + 260) {
+        ctx.fillText(line, rx + 16, cy);
+      }
+
+      // LIBS Spectrometer bars
+      const specTop = py + 286;
+      ctx.fillStyle = '#22d3ee';
+      ctx.font = '700 12px "JetBrains Mono", monospace';
+      ctx.fillText(`LIBS · ${meta?.dominantMineral ?? 'Muestra Superficial'}`, rx + 16, specTop);
+
+      const peaks = meta?.peaks ?? [];
+      if (peaks.length > 0) {
+        const slot = (rw - 32) / peaks.length;
+        peaks.slice(0, 6).forEach((pk, idx) => {
+          const bx = rx + 16 + idx * slot + 4;
+          const bw = Math.max(10, slot - 10);
+          const maxH = 74;
+          const bh = Math.max(4, (pk.intensityPct / 100) * maxH);
+          const by = specTop + 92 - bh;
+          ctx.fillStyle = pk.color;
+          ctx.fillRect(bx, by, bw, bh);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '500 10px "JetBrains Mono", monospace';
+          ctx.fillText(pk.symbol, bx + 2, specTop + 106);
+        });
+      }
+
+      // Footer caption bar
+      ctx.fillStyle = '#0f141c';
+      ctx.fillRect(32, 534, w - 64, 72);
+      ctx.strokeStyle = '#1e293b';
+      ctx.strokeRect(32, 534, w - 64, 72);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '500 14px "Plus Jakarta Sans", sans-serif';
+      ctx.fillText(`Nota: ${photo.caption}`, 48, 564);
+      ctx.fillStyle = '#64748b';
+      ctx.font = '500 11px "JetBrains Mono", monospace';
+      ctx.fillText(`SRAIM ASTROBIOLOGY FIELD ARCHIVE · T=${photo.timestamp_t} · MODO ${photo.sensorMode}`, 48, 588);
+
+      resolve(canvas.toDataURL('image/png'));
+    };
+
+    const img = new window.Image();
+    img.onload = () => drawCard(img);
+    img.onerror = () => drawCard(null);
+    img.src = photo.dataUrl;
+  });
 }
 
 const styles: Record<string, React.CSSProperties> = {
@@ -3201,5 +4142,55 @@ const styles: Record<string, React.CSSProperties> = {
     border: '1px solid #1e293b',
     borderRadius: 6,
     lineHeight: 1.4,
+  },
+  launchBanner: {
+    position: 'absolute',
+    top: 12,
+    left: '50%',
+    transform: 'translateX(-50%)',
+    backgroundColor: 'rgba(7, 9, 14, 0.9)',
+    border: '1px solid #f59e0b',
+    borderRadius: 6,
+    padding: '5px 10px',
+    fontSize: 11,
+    color: '#f8fafc',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    zIndex: 12,
+    whiteSpace: 'nowrap',
+  },
+  tubeBanner: {
+    position: 'absolute',
+    top: 12,
+    left: 12,
+    backgroundColor: 'rgba(7, 9, 14, 0.9)',
+    border: '1px solid #1e293b',
+    borderRadius: 6,
+    padding: '5px 8px',
+    fontSize: 11,
+    color: '#e2e8f0',
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    zIndex: 11,
+  },
+  modalBackdrop: {
+    position: 'fixed',
+    inset: 0,
+    backgroundColor: 'rgba(0, 0, 0, 0.78)',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 50,
+    padding: 20,
+  },
+  modalCard: {
+    width: 'min(760px, 94vw)',
+    backgroundColor: '#0f141c',
+    border: '1px solid #334155',
+    borderRadius: 10,
+    padding: 16,
+    boxShadow: '0 20px 50px rgba(0,0,0,0.75)',
   },
 };
