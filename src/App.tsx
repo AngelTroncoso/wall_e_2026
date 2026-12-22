@@ -12,15 +12,14 @@ import {
   Camera,
   Check,
   CheckCircle2,
+  ChevronDown,
   Clock,
-  CloudRain,
   Compass,
   Copy,
   DoorClosed,
   DoorOpen,
   Download,
   ExternalLink,
-  Eye,
   FastForward,
   FolderOpen,
   Hand,
@@ -30,7 +29,6 @@ import {
   Moon,
   Pause,
   Play,
-  Radiation,
   Radio,
   RotateCcw,
   ShieldCheck,
@@ -40,8 +38,8 @@ import {
   Sun,
   Upload,
   WifiOff,
-  Wind,
   Wrench,
+  X,
   XCircle,
 } from 'lucide-react';
 import {
@@ -147,6 +145,7 @@ function WallyWorldApp({ room }: { room: string }) {
   const [photos, setPhotos] = useState<CapturedPhoto[]>([]);
   const [copiedRemote, setCopiedRemote] = useState(false);
   const [libsView, setLibsView] = useState<'ship' | 'cart'>('ship');
+  const [worldMenuOpen, setWorldMenuOpen] = useState(false);
 
   const [layers, setLayers] = useState<SceneLayers>({
     showSlam: true,
@@ -159,6 +158,7 @@ function WallyWorldApp({ room }: { room: string }) {
   const [cameraPreset, setCameraPreset] = useState<CameraPreset>('follow_ship');
   const [cameraPresetTrigger, setCameraPresetTrigger] = useState(1);
 
+  const worldMenuRef = useRef<HTMLDivElement | null>(null);
   const capturePhotoFnRef = useRef<((caption?: string) => CapturedPhoto | null) | null>(null);
   const exportViewportFnRef = useRef<(() => void) | null>(null);
   const loadStateInputRef = useRef<HTMLInputElement | null>(null);
@@ -305,6 +305,25 @@ function WallyWorldApp({ room }: { room: string }) {
   useEffect(() => {
     sendStateSync(buildSnapshot(mission));
   }, [mission, tick, buildSnapshot]);
+
+  // Close bottom Mundo/Capas dropdown when clicking outside
+  useEffect(() => {
+    if (!worldMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (worldMenuRef.current && !worldMenuRef.current.contains(e.target as Node)) {
+        setWorldMenuOpen(false);
+      }
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    return () => window.removeEventListener('mousedown', onPointerDown);
+  }, [worldMenuOpen]);
+
+  // Auto-dismiss status notices so feedback stays brief and unobtrusive
+  useEffect(() => {
+    if (!statusNotice) return;
+    const timer = window.setTimeout(() => setStatusNotice(null), 5000);
+    return () => window.clearTimeout(timer);
+  }, [statusNotice]);
 
   // Continuous keyboard, remote driving, and environmental weather physics loop (~30 Hz)
   useEffect(() => {
@@ -1194,29 +1213,20 @@ function WallyWorldApp({ room }: { room: string }) {
             <>
               <section style={styles.card}>
                 <h2 style={styles.cardTitle}>Simulador Climático y Peligros 3D</h2>
-                <div style={styles.weatherGrid}>
-                  {(
-                    [
-                      ['CLEAR', 'Despejado', Sun],
-                      ['SANDSTORM', 'Tormenta Arena', Wind],
-                      ['RAIN', 'Lluvia', CloudRain],
-                      ['WIND', 'Viento Fuerte', Wind],
-                      ['RADIATION', 'Radiación', Radiation],
-                    ] as Array<[WeatherCondition, string, React.ComponentType<{ size?: number }>]>
-                  ).map(([cond, label, Icon]) => {
-                    const active = mission.lab.weather.condition === cond;
-                    return (
-                      <button
-                        key={cond}
-                        type="button"
-                        style={active ? styles.btnActive : styles.btnSecondary}
-                        onClick={() => handleSetWeather(cond)}
-                      >
-                        <Icon size={13} /> {label}
-                      </button>
-                    );
-                  })}
-                </div>
+                <label style={styles.label}>
+                  Condición Ambiental
+                  <select
+                    style={styles.input}
+                    value={mission.lab.weather.condition}
+                    onChange={(e) => handleSetWeather(e.target.value as WeatherCondition)}
+                  >
+                    <option value="CLEAR">Despejado (Nominal)</option>
+                    <option value="SANDSTORM">Tormenta de Arena</option>
+                    <option value="RAIN">Lluvia</option>
+                    <option value="WIND">Viento Fuerte</option>
+                    <option value="RADIATION">Radiación Ionizante</option>
+                  </select>
+                </label>
 
                 <div style={{ marginTop: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
                   <RigSlider
@@ -1536,34 +1546,32 @@ function WallyWorldApp({ room }: { room: string }) {
             <>
               <section style={styles.card}>
                 <h2 style={styles.cardTitle}>Proyectos Análogos NASA</h2>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                  {NASA_MISSION_PROFILES.map((prof) => {
-                    const active = mission.lab.missionProfile === prof.id;
-                    return (
-                      <button
-                        key={prof.id}
-                        type="button"
-                        onClick={() => handleApplyMissionProfile(prof.id)}
-                        style={{
-                          textAlign: 'left',
-                          padding: '8px 10px',
-                          borderRadius: 6,
-                          cursor: 'pointer',
-                          backgroundColor: active ? '#0f2936' : '#07090e',
-                          border: `1px solid ${active ? '#06b6d4' : '#1e293b'}`,
-                          color: '#e2e8f0',
-                        }}
-                      >
-                        <div style={{ fontSize: 12, fontWeight: 600, color: active ? '#22d3ee' : '#f8fafc' }}>
-                          {prof.name}
-                        </div>
-                        <div style={{ fontSize: 10, color: '#94a3b8', marginTop: 2 }}>
-                          {prof.reference} · {prof.description}
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
+                <label style={styles.label}>
+                  Escenario de Misión
+                  <select
+                    style={styles.input}
+                    value={mission.lab.missionProfile}
+                    onChange={(e) => handleApplyMissionProfile(e.target.value as MissionProfileId)}
+                  >
+                    <option value="CUSTOM" disabled>
+                      Personalizado ({dest.name.toUpperCase()})
+                    </option>
+                    {NASA_MISSION_PROFILES.map((prof) => (
+                      <option key={prof.id} value={prof.id}>
+                        {prof.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                {(() => {
+                  const activeProf = NASA_MISSION_PROFILES.find((p) => p.id === mission.lab.missionProfile);
+                  if (!activeProf) return null;
+                  return (
+                    <p style={{ margin: '8px 0 0 0', fontSize: 11, color: '#94a3b8', lineHeight: 1.4 }}>
+                      <strong style={{ color: '#e2e8f0' }}>{activeProf.reference}:</strong> {activeProf.description}
+                    </p>
+                  );
+                })()}
               </section>
 
               <section style={styles.card}>
@@ -2095,166 +2103,35 @@ function WallyWorldApp({ room }: { room: string }) {
                 </div>
               </div>
             )}
-
-            {/* Top-Left Layer & Quick Weather Controls */}
-            <div style={styles.overlayTopLeft}>
-              <div style={styles.legendRow}>
-                <span style={{ ...styles.legendSwatch, backgroundColor: '#f59e0b' }} />
-                <span>Mundo {dest.name.toUpperCase()} (152×152 m)</span>
-              </div>
-              <div style={styles.legendRow}>
-                <span style={{ ...styles.legendSwatch, backgroundColor: '#06b6d4' }} />
-                <span>SLAM {mission.lab.slamPoints.length} pts · Objetivo: {nearestTarget.name} ({nearestTarget.distanceM.toFixed(0)} m)</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4, flexWrap: 'wrap' }}>
-                <DangerBadge level={mission.lab.composition.dangerLevel} />
-                <span className="font-mono-tabular" style={{ fontSize: 11, color: '#cbd5e1' }}>
-                  Clima: {mission.lab.weather.condition} · {mission.lab.weather.windSpeedMs} m/s
-                </span>
-                {mission.lab.weather.condition !== 'CLEAR' && (
-                  <button
-                    type="button"
-                    onClick={() => handleSetWeather('CLEAR')}
-                    style={{
-                      backgroundColor: '#161e2e',
-                      color: '#22d3ee',
-                      border: '1px solid #06b6d4',
-                      borderRadius: 4,
-                      padding: '1px 6px',
-                      fontSize: 10,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    Despejar
-                  </button>
-                )}
-                <button
-                  type="button"
-                  onClick={() => {
-                    const msg =
-                      mission.lab.habitat.isSheltered || mission.lab.habitat.isOnRamp
-                        ? mission.exitSpaceship()
-                        : mission.boardSpaceship();
-                    setStatusNotice(msg);
-                    setTick((n) => n + 1);
-                  }}
-                  style={{
-                    backgroundColor: mission.lab.habitat.isSheltered ? '#052e16' : '#161e2e',
-                    color: mission.lab.habitat.isSheltered ? '#86efac' : '#22d3ee',
-                    border: `1px solid ${mission.lab.habitat.isSheltered ? '#22c55e' : '#06b6d4'}`,
-                    borderRadius: 4,
-                    padding: '1px 6px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                  }}
-                >
-                  {mission.lab.habitat.isSheltered ? 'Refugiado · Bajar' : 'Subir a Nave'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLeftTab('lab')}
-                  style={{
-                    backgroundColor: '#161e2e',
-                    color: '#f59e0b',
-                    border: '1px solid #f59e0b',
-                    borderRadius: 4,
-                    padding: '1px 6px',
-                    fontSize: 10,
-                    cursor: 'pointer',
-                  }}
-                >
-                  Clima / Salud
-                </button>
-              </div>
-              <div style={styles.layerToggleRow}>
-                <LayerToggle
-                  label="SLAM 3D"
-                  active={layers.showSlam}
-                  onClick={() => setLayers((l) => ({ ...l, showSlam: !l.showSlam }))}
-                />
-                <LayerToggle
-                  label="Rocas"
-                  active={layers.showObstacles}
-                  onClick={() => setLayers((l) => ({ ...l, showObstacles: !l.showObstacles }))}
-                />
-                <LayerToggle
-                  label="Malla"
-                  active={layers.showMeshLinks}
-                  onClick={() => setLayers((l) => ({ ...l, showMeshLinks: !l.showMeshLinks }))}
-                />
-                <LayerToggle
-                  label="LiDAR"
-                  active={layers.showLidarSweep}
-                  onClick={() => setLayers((l) => ({ ...l, showLidarSweep: !l.showLidarSweep }))}
-                />
-                <LayerToggle
-                  label="Fuerzas 3D"
-                  active={layers.showForceVectors}
-                  onClick={() => setLayers((l) => ({ ...l, showForceVectors: !l.showForceVectors }))}
-                />
-                <LayerToggle
-                  label="Mapa RF"
-                  active={layers.showRfHeatmap}
-                  onClick={() => setLayers((l) => ({ ...l, showRfHeatmap: !l.showRfHeatmap }))}
-                />
-              </div>
-              {(layers.showForceVectors || layers.showRfHeatmap) && (
-                <div className="font-mono-tabular" style={{ marginTop: 5, fontSize: 10, color: '#cbd5e1', display: 'flex', flexDirection: 'column', gap: 2 }}>
-                  {layers.showForceVectors && (
-                    <span>
-                      Vectores: W {mission.lab.forces.weightN.toFixed(0)}N (Rojo) · N {mission.lab.forces.normalN.toFixed(0)}N (Verde) · Fr {mission.lab.forces.rollingResistanceN.toFixed(0)}N (Ámbar) · Fnet {mission.lab.forces.drawbarPullN.toFixed(0)}N (Cian)
-                    </span>
-                  )}
-                  {layers.showRfHeatmap && (
-                    <span>
-                      Cobertura RF: Verde=Directo · Azul=Vía Dron Relevo · Rojo=Zona Ciega
-                    </span>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {/* Top-Right Camera Presets */}
-            <div style={styles.overlayTopRight}>
-              {(
-                [
-                  ['eye_cam', 'Ojos de WALLY', true],
-                  ['follow_ship', 'Seguir Nave', false],
-                  ['orbital', 'Vista Orbital', false],
-                  ['slam_top', 'Mapa SLAM', false],
-                ] as const
-              ).map(([preset, label, isEye]) => (
-                <button
-                  key={preset}
-                  type="button"
-                  style={cameraPreset === preset ? styles.camBtnActive : styles.camBtnIdle}
-                  onClick={() => {
-                    setCameraPreset(preset);
-                    setCameraPresetTrigger((n) => n + 1);
-                  }}
-                >
-                  {isEye && <Eye size={12} style={{ marginRight: 4, verticalAlign: 'middle' }} />}
-                  {label}
-                </button>
-              ))}
-            </div>
-
-            {statusNotice && <div style={styles.noticeToast}>{statusNotice}</div>}
           </div>
 
-          {/* Playback & Animation Controls */}
+          {statusNotice && (
+            <div style={styles.noticeBar}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{statusNotice}</span>
+              <button
+                type="button"
+                aria-label="Cerrar aviso"
+                onClick={() => setStatusNotice(null)}
+                style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'inline-flex', padding: 2 }}
+              >
+                <X size={13} />
+              </button>
+            </div>
+          )}
+
+          {/* Bottom Edge Controls: Playback, Camera Dropdown & World/Layers Dropdown */}
           <div style={styles.playbackBar}>
             <div style={styles.btnRow}>
               <button type="button" style={styles.btnPrimary} onClick={handleTogglePlay}>
                 {isPlaying ? <Pause size={14} /> : <Play size={14} />}
-                {isPlaying ? 'Pausar' : mission.t >= mission.config.steps ? 'Reiniciar Simulación' : 'Simular'}
+                {isPlaying ? 'Pausar' : mission.t >= mission.config.steps ? 'Reiniciar' : 'Simular'}
               </button>
               <button
                 type="button"
                 style={styles.btnSecondary}
                 onClick={handleStep}
               >
-                <SkipForward size={14} /> Paso +1 (t={mission.t})
+                <SkipForward size={14} /> +1 (t={mission.t})
               </button>
               <button
                 type="button"
@@ -2265,26 +2142,137 @@ function WallyWorldApp({ room }: { room: string }) {
                 onClick={handleRunAll}
                 disabled={mission.t >= mission.config.steps}
               >
-                <FastForward size={14} /> Completar
+                <FastForward size={14} /> Fin
               </button>
               <button
                 type="button"
                 style={isAnimatingPath ? styles.btnActive : styles.btnSecondary}
                 onClick={handleToggleAnimatePath}
               >
-                <Sparkles size={14} /> {isAnimatingPath ? 'Detener Animación' : 'Animar Trayectoria'}
+                <Sparkles size={14} /> {isAnimatingPath ? 'Detener' : 'Trayectoria'}
               </button>
               <button
                 type="button"
                 style={styles.btnSecondary}
                 onClick={() => exportViewportFnRef.current?.()}
               >
-                <Download size={14} /> PNG Vista
+                <Download size={14} /> PNG
               </button>
             </div>
-            <span className="font-mono-tabular" style={{ fontSize: 12, color: '#06b6d4', fontWeight: 600 }}>
-              {mission.lab.manualControlActive ? 'EXPLORACIÓN MANUAL / REMOTA' : PHASE_LABELS[mission.phase] ?? mission.phase}
-            </span>
+
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <select
+                aria-label="Vista de cámara"
+                style={styles.toolbarSelect}
+                value={cameraPreset}
+                onChange={(e) => {
+                  setCameraPreset(e.target.value as CameraPreset);
+                  setCameraPresetTrigger((n) => n + 1);
+                }}
+              >
+                <option value="follow_ship">Vista: Seguir Nave</option>
+                <option value="eye_cam">Vista: Ojos de WALLY</option>
+                <option value="orbital">Vista: Orbital</option>
+                <option value="slam_top">Vista: Mapa SLAM</option>
+              </select>
+
+              <div ref={worldMenuRef} style={{ position: 'relative' }}>
+                <button
+                  type="button"
+                  style={worldMenuOpen ? styles.btnActive : styles.btnSecondary}
+                  onClick={() => setWorldMenuOpen((o) => !o)}
+                >
+                  <Layers size={13} />
+                  <span>{dest.name.toUpperCase()} · {mission.lab.composition.dangerLevel}</span>
+                  <ChevronDown size={13} />
+                </button>
+
+                {worldMenuOpen && (
+                  <div style={styles.worldPopover}>
+                    <div style={styles.sectionHeaderRow}>
+                      <span style={{ fontSize: 11, fontWeight: 600, color: '#f8fafc' }}>
+                        Mundo {dest.name.toUpperCase()} (152×152 m)
+                      </span>
+                      <DangerBadge level={mission.lab.composition.dangerLevel} />
+                    </div>
+                    <div className="font-mono-tabular" style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>
+                      SLAM {mission.lab.slamPoints.length} pts · Objetivo: {nearestTarget.name} ({nearestTarget.distanceM.toFixed(0)} m)
+                    </div>
+                    <div className="font-mono-tabular" style={{ fontSize: 11, color: '#cbd5e1', marginTop: 2 }}>
+                      Clima: {mission.lab.weather.condition} · {mission.lab.weather.windSpeedMs} m/s
+                    </div>
+
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
+                      <button
+                        type="button"
+                        style={styles.btnSecondary}
+                        onClick={() => {
+                          const msg =
+                            mission.lab.habitat.isSheltered || mission.lab.habitat.isOnRamp
+                              ? mission.exitSpaceship()
+                              : mission.boardSpaceship();
+                          setStatusNotice(msg);
+                          setTick((n) => n + 1);
+                        }}
+                      >
+                        {mission.lab.habitat.isSheltered ? 'Bajar de Nave' : 'Subir a Nave'}
+                      </button>
+                      {mission.lab.weather.condition !== 'CLEAR' && (
+                        <button
+                          type="button"
+                          style={styles.btnSecondary}
+                          onClick={() => handleSetWeather('CLEAR')}
+                        >
+                          Despejar Clima
+                        </button>
+                      )}
+                    </div>
+
+                    <div style={{ borderTop: '1px solid #1e293b', marginTop: 8, paddingTop: 8 }}>
+                      <div style={{ fontSize: 11, fontWeight: 600, color: '#94a3b8', marginBottom: 6 }}>
+                        Capas visibles en 3D
+                      </div>
+                      <div style={styles.layerChecklistGrid}>
+                        {(
+                          [
+                            ['showSlam', 'SLAM 3D'],
+                            ['showObstacles', 'Rocas'],
+                            ['showMeshLinks', 'Malla RF'],
+                            ['showLidarSweep', 'LiDAR'],
+                            ['showForceVectors', 'Fuerzas 3D'],
+                            ['showRfHeatmap', 'Mapa RF'],
+                          ] as Array<[keyof SceneLayers, string]>
+                        ).map(([key, label]) => (
+                          <label key={key} style={styles.layerCheckboxItem}>
+                            <input
+                              type="checkbox"
+                              checked={layers[key]}
+                              onChange={() => setLayers((l) => ({ ...l, [key]: !l[key] }))}
+                              style={{ accentColor: '#06b6d4' }}
+                            />
+                            <span>{label}</span>
+                          </label>
+                        ))}
+                      </div>
+                      {layers.showForceVectors && (
+                        <div className="font-mono-tabular" style={{ marginTop: 6, fontSize: 10, color: '#94a3b8' }}>
+                          W {mission.lab.forces.weightN.toFixed(0)}N (Rojo) · N {mission.lab.forces.normalN.toFixed(0)}N (Verde) · Fr {mission.lab.forces.rollingResistanceN.toFixed(0)}N (Ámbar) · Fnet {mission.lab.forces.drawbarPullN.toFixed(0)}N (Cian)
+                        </div>
+                      )}
+                      {layers.showRfHeatmap && (
+                        <div className="font-mono-tabular" style={{ marginTop: 4, fontSize: 10, color: '#94a3b8' }}>
+                          RF: Verde=Directo · Azul=Relevo · Rojo=Zona Ciega
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <span className="font-mono-tabular" style={{ fontSize: 11, color: '#06b6d4', fontWeight: 600 }}>
+                {mission.lab.manualControlActive ? 'MANUAL' : PHASE_LABELS[mission.phase] ?? mission.phase}
+              </span>
+            </div>
           </div>
         </section>
 
@@ -2698,36 +2686,6 @@ function KVRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function LayerToggle({
-  label,
-  active,
-  onClick,
-}: {
-  label: string;
-  active: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      style={{
-        backgroundColor: active ? '#0f2936' : '#07090e',
-        color: active ? '#22d3ee' : '#64748b',
-        border: `1px solid ${active ? '#06b6d4' : '#1e293b'}`,
-        borderRadius: 4,
-        padding: '3px 7px',
-        fontSize: 11,
-        fontWeight: 500,
-        cursor: 'pointer',
-        whiteSpace: 'nowrap',
-      }}
-    >
-      {label}
-    </button>
-  );
-}
-
 function MetricBar({
   label,
   value,
@@ -2902,29 +2860,6 @@ const styles: Record<string, React.CSSProperties> = {
     gap: 8,
     whiteSpace: 'nowrap',
   },
-  overlayTopLeft: {
-    position: 'absolute',
-    top: 12,
-    left: 12,
-    backgroundColor: 'rgba(15, 20, 28, 0.9)',
-    border: '1px solid #1e293b',
-    borderRadius: 6,
-    padding: '8px 10px',
-    fontSize: 11,
-    color: '#cbd5e1',
-  },
-  overlayTopRight: {
-    position: 'absolute',
-    top: 12,
-    right: 12,
-    display: 'flex',
-    gap: 4,
-    backgroundColor: 'rgba(15, 20, 28, 0.9)',
-    border: '1px solid #1e293b',
-    borderRadius: 6,
-    padding: 4,
-    flexWrap: 'wrap',
-  },
   camBtnActive: {
     backgroundColor: '#06b6d4',
     color: '#07090e',
@@ -2947,41 +2882,57 @@ const styles: Record<string, React.CSSProperties> = {
     cursor: 'pointer',
     whiteSpace: 'nowrap',
   },
-  layerToggleRow: {
-    display: 'flex',
-    gap: 4,
-    marginTop: 6,
-    flexWrap: 'wrap',
-  },
-  legendRow: {
+  noticeBar: {
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'space-between',
     gap: 8,
-    marginBottom: 3,
-  },
-  legendSwatch: {
-    width: 12,
-    height: 3,
-    borderRadius: 2,
-    display: 'inline-block',
-  },
-  noticeToast: {
-    position: 'absolute',
-    bottom: 48,
-    left: 12,
-    right: 12,
-    backgroundColor: 'rgba(15, 20, 28, 0.95)',
+    backgroundColor: '#0f141c',
     border: '1px solid #06b6d4',
     borderRadius: 6,
-    padding: '7px 10px',
-    fontSize: 12,
+    padding: '5px 10px',
+    fontSize: 11,
     color: '#22d3ee',
+  },
+  toolbarSelect: {
+    backgroundColor: '#07090e',
+    color: '#e2e8f0',
+    border: '1px solid #1e293b',
+    borderRadius: 5,
+    padding: '5px 8px',
+    fontSize: 12,
+    cursor: 'pointer',
+  },
+  worldPopover: {
+    position: 'absolute',
+    bottom: 'calc(100% + 8px)',
+    right: 0,
+    width: 300,
+    backgroundColor: '#0f141c',
+    border: '1px solid #334155',
+    borderRadius: 8,
+    padding: 12,
+    zIndex: 30,
+    boxShadow: '0 10px 30px rgba(0, 0, 0, 0.6)',
+  },
+  layerChecklistGrid: {
+    display: 'grid',
+    gridTemplateColumns: '1fr 1fr',
+    gap: 6,
+  },
+  layerCheckboxItem: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 6,
+    fontSize: 11,
+    color: '#cbd5e1',
+    cursor: 'pointer',
   },
   playbackBar: {
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: 10,
+    gap: 8,
     padding: '8px 12px',
     backgroundColor: '#0f141c',
     border: '1px solid #1e293b',
