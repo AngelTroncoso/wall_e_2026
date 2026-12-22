@@ -1,85 +1,91 @@
-# wally
+<div align="center">
 
-Nave de comando espacial tipo WALL-E en 3D con motor cinemático **SRM**
-(Series Infinitas con Múltiples Ratios, cálculos O(1)) y controlador
-inferencial autorreplicante **SRAIM**. Prototipo de misiones de exploración
-interplanetaria simuladas y renderizadas en 3D con matplotlib.
+# WALLY Lab 3D
 
-## Mejoras incluidas
+### Un laboratorio robótico para explorar mundos que están fuera de este mundo.
 
-1. **Catálogo de destinos**: 7 cuerpos (Mercurio, Luna, Venus, Tierra, Marte,
-   Europa, Titan) con gravedad, radio, órbita, recursos y peligros.
-2. **Movimiento real de la nave**: posición según la fase de misión y
-   animación opcional del viaje (`--animate`).
-3. **Transferencias interplanetarias**: delta-v y tiempo de vuelo con
-   transferencias de Hohmann entre órbitas.
-4. **Fases de misión**: `CRUISE -> ORBIT -> LAND -> SURFACE_OPS -> TAKEOFF`.
-5. **Gravedad y aterrizaje**: delta-v de descenso desde órbita baja por cuerpo.
-6. **Soporte vital**: oxígeno, agua y alimento con consumo por tripulante y
-   reabastecimiento según los recursos del planeta (hielo, regolito).
-7. **Roles de drones SRAIM**: `RELAY_DRONE`, `SAMPLER`, `SURVEYOR`, `REPAIR`,
-   asignados cíclicamente al replicarse.
-8. **Peligros ambientales**: tormentas de polvo y erupciones de radiación
-   aleatorias según el perfil del planeta; obligan a refugiarse.
-9. **Retardo de comunicación**: latencia de telemetría según la separación
-   orbital (499 s por UA).
-10. **Persistencia de misiones**: guardar y reanudar el estado completo en JSON.
-11. **Tests del motor SRM**: `velocity_at` y `distance_at` O(1) verificados
-    contra simulación ingenua paso a paso, más tests de toda la lógica nueva.
-12. **Configuración por CLI/JSON**: planeta, tripulación, pasos y semilla sin
-    editar código.
+Simula una misión interplanetaria, conduce a WALLY por un terreno 3D y controla el rover a distancia desde otra pantalla.
 
-## Requisitos
+[![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=white)](https://react.dev/)
+[![Three.js](https://img.shields.io/badge/Three.js-3D-000000?logo=threedotjs&logoColor=white)](https://threejs.org/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-7-3178C6?logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Bun](https://img.shields.io/badge/Bun-runtime-000000?logo=bun&logoColor=white)](https://bun.sh/)
 
-- Python 3.10+
-- `pip install numpy matplotlib`
+<br />
 
-## Uso
+![Ilustración de WALLY explorando un paisaje planetario junto a una nave y telemetría de misión](docs/wally-mission.svg)
 
-```bash
-# Misión por defecto: Tierra -> Marte, con ventana 3D
-python wally.py
+</div>
 
-# Destino y duración personalizados
-python wally.py --planet marte --steps 60 --crew 2
+## Explora la misión
 
-# Configuración desde JSON
-python wally.py --config mision.json
+WALLY es un simulador interactivo en el navegador: una nave llega a distintos destinos, despliega un rover y convierte la exploración en una experiencia visual y práctica. Observa el entorno en 3D, conduce, recoge muestras y sigue el estado de la misión en tiempo real.
 
-# Guardar estado y figura, sin ventana
-python wally.py --planet europa --steps 40 --no-show \
-    --save estado.json --save-fig salida.png
+## Lo que puedes hacer
 
-# Reanudar una misión guardada
-python wally.py --load estado.json --save estado_nuevo.json
+- **Explorar en 3D:** recorre paisajes planetarios con terreno, obstáculos, nave, rover y drones.
+- **Pilotar a WALLY:** conduce con las flechas o `WASD`; usa la cámara y la vista de los ojos del rover para orientarte.
+- **Planificar misiones:** configura origen, destino y duración, y avanza la misión paso a paso o en reproducción continua.
+- **Experimentar en el laboratorio:** inspecciona telemetría, SLAM, LiDAR, condiciones meteorológicas, comunicaciones y sistemas del rover.
+- **Probar escenarios:** cambia el clima, recoge muestras, gestiona recursos y explora retos de comunicación con latencia y pérdida de señal.
+- **Operar a distancia:** comparte una sala y controla el simulador desde otro dispositivo, con actualizaciones en vivo por WebSocket.
+- **Guardar y analizar:** importa o exporta misiones y datos HIL, descarga telemetría científica en CSV y captura imágenes del mundo 3D.
 
-# Animar el recorrido de la nave
-python wally.py --animate
-```
+### Destinos disponibles
 
-Ejemplo de `mision.json`:
+Mercurio · Luna · Venus · Tierra · Marte · Europa · Titán
 
-```json
-{
-  "origin": "tierra",
-  "destination": "marte",
-  "crew": 2,
-  "steps": 60,
-  "seed": 42,
-  "fuel": 100.0
-}
-```
+## Primeros pasos
 
-Planetas disponibles: `mercurio`, `luna`, `venus`, `tierra`, `marte`,
-`europa`, `titan`.
-
-## Tests
+Necesitas [Bun](https://bun.sh/) instalado.
 
 ```bash
-python -m unittest test_wally -v
+git clone https://github.com/AngelTroncoso/wally.git
+cd wally
+bun install
+bun run dev
 ```
 
-## Estructura
+Abre [http://localhost:3000](http://localhost:3000) para iniciar el simulador. El servidor de desarrollo también gestiona la conexión WebSocket que usa el control remoto.
 
-- `wally.py`: motor SRM, SRAIM, astrodinámica, misión, render 3D y CLI.
-- `test_wally.py`: batería de tests (unittest).
+Para comprobar la versión de producción:
+
+```bash
+bun run build
+bun run start
+```
+
+### Control remoto
+
+Con el simulador abierto, visita `http://localhost:3000/?remote` en otra pestaña o dispositivo que pueda acceder al servidor. Ambos controles se conectan a la misma sala (`wally-lab` por defecto); también puedes elegir otra sala con `?room=nombre`.
+
+El acceso remoto necesita que el dispositivo pueda conectarse al servidor donde se ejecuta WALLY. En una red local, usa la dirección IP de ese equipo en lugar de `localhost`.
+
+## Tecnologías
+
+- **Interfaz:** React y TypeScript
+- **Gráficos 3D:** Three.js
+- **Servidor y comunicación en vivo:** Express y WebSocket
+- **Desarrollo y dependencias:** Vite y Bun
+
+## Estructura del proyecto
+
+```text
+src/
+├── components/       # Mundo 3D y panel de control remoto
+├── engine/           # Física, misiones, astrodinámica y simulación
+├── hooks/            # Comunicación WebSocket
+├── App.tsx           # Interfaz principal del laboratorio
+└── index.css
+server.ts             # Servidor web y salas de control remoto
+```
+
+## Contribuir
+
+Las ideas, reportes de errores y mejoras son bienvenidos. Abre un *issue* para conversar sobre un cambio o envía un *pull request* con una descripción clara de lo que aporta.
+
+<div align="center">
+
+**WALLY Lab 3D — explora, experimenta y vuelve a intentarlo.**
+
+</div>
