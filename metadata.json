@@ -1,0 +1,5 @@
+{
+  "name": "WALLY - Interplanetary Mission Simulator",
+  "description": "3D WALL-E space command ship with O(1) SRM kinematic engine, SRAIM self-replicating inferential controller, astrodynamics, and interplanetary mission simulation.",
+  "requestFramePermissions": []
+}
